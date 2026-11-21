@@ -1,0 +1,51 @@
+import { NO_DATA, SEQUENTIAL } from './palette';
+
+export interface Classification {
+  breaks: number[];
+  colors: string[];
+  min: number | null;
+  max: number | null;
+}
+
+/** Spreads n classes across the sequential ramp so few classes stay distinguishable. */
+function classColors(n: number): string[] {
+  if (n <= 1) return [SEQUENTIAL[2]];
+  return Array.from({ length: n }, (_, i) => SEQUENTIAL[Math.round((i * (SEQUENTIAL.length - 1)) / (n - 1))]!);
+}
+
+/**
+ * Quantile classification (up to 5 classes) with duplicate breaks removed, so
+ * a handful of areas or identical values never produce empty "5.7 to 5.7" classes.
+ */
+export function classify(values: number[], maxClasses = SEQUENTIAL.length): Classification {
+  const sorted = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  if (!sorted.length) return { breaks: [], colors: [], min: null, max: null };
+  const min = sorted[0]!;
+  const raw: number[] = [];
+  for (let i = 1; i < maxClasses; i += 1) {
+    raw.push(sorted[Math.min(sorted.length - 1, Math.floor((i / maxClasses) * sorted.length))]!);
+  }
+  const breaks = [...new Set(raw)].filter((b) => b > min);
+  return { breaks, colors: classColors(breaks.length + 1), min, max: sorted[sorted.length - 1]! };
+}
+
+export function colorFor(value: number | null, c: Classification): string | null {
+  if (value === null || !Number.isFinite(value) || !c.colors.length) return null;
+  let i = 0;
+  while (i < c.breaks.length && value >= c.breaks[i]!) i += 1;
+  return c.colors[i]!;
+}
+
+export function legendFor(c: Classification, format: (n: number) => string, noDataLabel = 'No data') {
+  if (c.min === null || c.max === null) return [];
+  const items =
+    c.breaks.length === 0
+      ? [{ label: c.min === c.max ? format(c.min) : `${format(c.min)} to ${format(c.max)}`, color: c.colors[0]! }]
+      : c.colors.map((color, i) => {
+          const lo = i === 0 ? null : c.breaks[i - 1]!;
+          const hi = i < c.breaks.length ? c.breaks[i]! : null;
+          const label = lo === null ? `Under ${format(hi!)}` : hi === null ? `${format(lo)} or more` : `${format(lo)} to under ${format(hi)}`;
+          return { label, color };
+        });
+  return [...items.map((i) => ({ ...i, shape: 'square' as const })), { label: noDataLabel, color: NO_DATA, shape: 'square' as const }];
+}

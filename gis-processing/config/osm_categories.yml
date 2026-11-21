@@ -1,0 +1,85 @@
+# OpenStreetMap tag -> GeoBayan facility category.
+#
+# Keep in sync with backend/db/migrations/006_reference_data.sql (osm_tags).
+# Each rule is "key=value". When a feature matches several categories, the
+# category listed FIRST wins (e.g. a hospital also tagged healthcare=clinic).
+#
+# OSM coverage varies by area and category: evacuation centers in particular
+# are sparsely mapped, so LGU lists should be uploaded for them.
+
+categories:
+  hospital:
+    - amenity=hospital
+    - healthcare=hospital
+  health_center:
+    - amenity=clinic
+    - amenity=doctors
+    - healthcare=clinic
+    - healthcare=centre
+    - healthcare=doctor
+  pharmacy:
+    - amenity=pharmacy
+    - healthcare=pharmacy
+  college:
+    - amenity=university
+    - amenity=college
+  school:
+    - amenity=school
+  kindergarten:
+    - amenity=kindergarten
+    - amenity=childcare
+  library:
+    - amenity=library
+  fire_station:
+    - amenity=fire_station
+  police:
+    - amenity=police
+  evacuation_center:
+    - emergency=assembly_point
+    - evacuation_center=yes
+  government_office:
+    - amenity=townhall
+    - office=government
+  post_office:
+    - amenity=post_office
+  market:
+    - amenity=marketplace
+  bank:
+    - amenity=bank
+    - amenity=atm
+  port:
+    - amenity=ferry_terminal
+  transport_terminal:
+    - amenity=bus_station
+    - public_transport=station
+  water_point:
+    - amenity=drinking_water
+    - amenity=water_point
+    - man_made=water_well
+  community_center:
+    - amenity=community_centre
+  social_facility:
+    - amenity=social_facility
+
+# OSM tags copied into the facility "attributes" (everything else is dropped).
+keep_tags:
+  - operator
+  - operator:type
+  - ownership
+  - healthcare:speciality
+  - beds
+  - capacity
+  - isced:level
+  - school:type
+  - opening_hours
+  - emergency
+  - website
+  - phone
+  - addr:barangay
+  - addr:city
+  - addr:province
+  - ref
+  # Photo links: the map shows the Wikimedia Commons photo (directly, or the Wikidata item's main image).
+  - wikidata
+  - wikimedia_commons
+  - image

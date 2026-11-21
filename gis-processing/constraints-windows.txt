@@ -1,0 +1,18 @@
+# Windows 11 with Smart App Control ON blocks native libraries (DLL/.pyd files)
+# that do not yet have a reputation with Microsoft, which includes the newest
+# releases of numpy, pyproj, GDAL (pyogrio), pyosmium and psycopg.
+# These widely used releases load correctly and satisfy requirements.txt:
+#
+#   pip install -r requirements-dev.txt -r requirements-pbf.txt -c constraints-windows.txt
+#
+# Linux, macOS, Docker and Windows without Smart App Control can use the latest versions.
+numpy==1.26.4
+# pyarrow 19+ requires NumPy 2
+pyarrow==18.1.0
+pandas==2.2.3
+shapely==2.0.6
+pyproj==3.6.1
+pyogrio==0.10.0
+geopandas==1.0.1
+psycopg[binary]==3.2.3
+osmium==3.7.0

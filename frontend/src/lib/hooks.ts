@@ -1,0 +1,32 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useApi } from './api';
+import type { Category, Group, PublicConfig } from './types';
+
+/** Public portal settings, capabilities (vector tiles) and data version. */
+export function usePublicConfig() {
+  return useApi<{ data: PublicConfig }>('/public/config', { revalidateOnFocus: false, dedupingInterval: 60_000 });
+}
+
+/** Facility taxonomy. Public pages use the public endpoint (no auth needed). */
+export function useCategories(publicOnly = false) {
+  const { data, ...rest } = useApi<{ data: Category[]; groups: Group[] }>(publicOnly ? '/public/categories' : '/categories', {
+    dedupingInterval: 60_000,
+  });
+  return { categories: data?.data ?? [], groups: data?.groups ?? [], ...rest };
+}
+
+export function useDebounced<T>(value: T, delay = 300): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return debounced;
+}
+
+export function settingValue<T>(config: PublicConfig | undefined, key: string, fallback: T): T {
+  const v = config?.settings?.[key];
+  return v === undefined || v === null ? fallback : (v as T);
+}

@@ -1,0 +1,3 @@
+# Optional: read OpenStreetMap .osm.pbf extracts (e.g. Geofabrik Philippines)
+-r requirements.txt
+osmium>=3.7

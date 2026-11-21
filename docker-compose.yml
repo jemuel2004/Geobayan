@@ -1,0 +1,73 @@
+# Runs the whole GeoBayan stack on one machine (development or a single
+# server). Each service is an independent app and can also be deployed on its
+# own platform - see docs/DEPLOYMENT.md.
+#
+#   cp .env.example .env        # then set JWT_SECRET and passwords
+#   docker compose up -d --build
+#   docker compose exec backend node dist/db/seed.js           # first admin
+#   docker compose exec backend node dist/db/seed.js --demo    # optional synthetic demo data
+#   docker compose run --rm etl osm-pipeline --bbox 122.3,10.6,122.7,10.9   # load OSM data
+name: geobayan
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: geobayan
+      POSTGRES_USER: geobayan
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geobayan}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geobayan -d geobayan"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://geobayan:${POSTGRES_PASSWORD:-geobayan}@db:5432/geobayan
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      CORS_ORIGINS: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      MIGRATE_ON_START: "true"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@geobayan.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ports:
+      - "4000:4000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Address the BROWSER uses to reach the API (not the internal Docker name).
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+  # Batch jobs only: docker compose run --rm etl <command>
+  etl:
+    build: ./gis-processing
+    profiles: ["etl"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://geobayan:${POSTGRES_PASSWORD:-geobayan}@db:5432/geobayan
+    volumes:
+      - ./gis-processing/data:/app/data
+
+volumes:
+  db-data:

@@ -1,0 +1,307 @@
+@import "tailwindcss";
+
+/*
+ * GeoBayan design tokens - a Philippine palette:
+ *   ocean (dagat)  deep teal  - primary UI color
+ *   coral          sunset     - highlights, calls to action
+ *   sun (araw)     gold       - accents from the flag's sun
+ *   leaf (dahon)   green      - positive states, environment
+ *   ube            purple     - secondary accent
+ *   sand           warm neutrals for surfaces
+ * Charts keep their own validated palette (src/lib/palette.ts).
+ * Light theme only: maps use a light basemap and reports are printed.
+ */
+@theme {
+  --font-sans: var(--font-body), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), system-ui, sans-serif;
+
+  /* Primary: "brand" = ocean teal (every brand-* utility follows) */
+  --color-brand-50: #eef8f8;
+  --color-brand-100: #d3eeef;
+  --color-brand-200: #a7dcdf;
+  --color-brand-300: #6fc1c7;
+  --color-brand-400: #36a2ab;
+  --color-brand-500: #18838f;
+  --color-brand-600: #116977;
+  --color-brand-700: #0f5560;
+  --color-brand-800: #0d434c;
+  --color-brand-900: #0b333a;
+  --color-brand-950: #061f24;
+
+  --color-coral-50: #fff3ee;
+  --color-coral-100: #ffe3d7;
+  --color-coral-200: #ffc4ad;
+  --color-coral-300: #ff9e7d;
+  --color-coral-400: #fb7a53;
+  --color-coral-500: #f05a33;
+  --color-coral-600: #d4431f;
+  --color-coral-700: #ae3517;
+
+  --color-sun-50: #fffaeb;
+  --color-sun-100: #fff1c2;
+  --color-sun-200: #ffe389;
+  --color-sun-300: #ffd24d;
+  --color-sun-400: #ffc21a;
+  --color-sun-500: #f0a800;
+  --color-sun-600: #c68700;
+  --color-sun-700: #9a6700;
+
+  --color-leaf-50: #edfaf3;
+  --color-leaf-100: #d2f2e2;
+  --color-leaf-200: #a6e4c6;
+  --color-leaf-300: #6ecfa2;
+  --color-leaf-400: #3db57f;
+  --color-leaf-500: #1f9a66;
+  --color-leaf-600: #157d53;
+  --color-leaf-700: #126444;
+
+  --color-ube-50: #f6f2ff;
+  --color-ube-100: #ece4ff;
+  --color-ube-200: #d8c8ff;
+  --color-ube-300: #bba0ff;
+  --color-ube-400: #9c77f7;
+  --color-ube-500: #8257e8;
+  --color-ube-600: #6c40cf;
+  --color-ube-700: #5833a8;
+
+  --color-sand-50: #faf8f3;
+  --color-sand-100: #f4f1e9;
+  --color-sand-200: #e9e4d8;
+  --color-sand-300: #d8d0bf;
+
+  /* Chart / map chrome (from the data-viz reference palette) */
+  --color-ink: #102a30;
+  --color-ink-2: #52514e;
+  --color-ink-3: #898781;
+  --color-grid: #e1e0d9;
+  --color-baseline: #c3c2b7;
+  --color-plane: #f6f4ee;
+
+  --shadow-soft: 0 1px 2px rgb(16 42 48 / 0.04), 0 8px 24px -12px rgb(16 42 48 / 0.14);
+  --shadow-lift: 0 2px 4px rgb(16 42 48 / 0.05), 0 18px 40px -16px rgb(16 42 48 / 0.28);
+
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-float-slow: float 9s ease-in-out infinite;
+  --animate-ping-slow: ping-slow 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  --animate-fade-in: fade-in 0.5s ease-out both;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes ping-slow {
+    0% {
+      transform: scale(1);
+      opacity: 0.55;
+    }
+    100% {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  background: var(--color-plane);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Numbers that align in columns */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hold the previous render while refetching (no skeleton flash) */
+.is-refreshing {
+  opacity: 0.55;
+  transition: opacity 150ms ease;
+}
+
+/* Gradient text for short accent phrases */
+.text-gradient {
+  background: linear-gradient(100deg, var(--color-sun-300) 0%, var(--color-coral-400) 55%, var(--color-coral-300) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Subtle dotted map grid for light sections */
+.bg-dots {
+  background-image: radial-gradient(rgb(17 105 119 / 0.13) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Scroll reveal (see components/motion/reveal.tsx)
+ * ------------------------------------------------------------------------- */
+[data-reveal] {
+  opacity: 0;
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+[data-reveal="up"] {
+  transform: translateY(28px);
+}
+[data-reveal="down"] {
+  transform: translateY(-20px);
+}
+[data-reveal="left"] {
+  transform: translateX(-32px);
+}
+[data-reveal="right"] {
+  transform: translateX(32px);
+}
+[data-reveal="zoom"] {
+  transform: scale(0.94);
+}
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Contour lines draw themselves in */
+.topo-draw path {
+  /* paths use pathLength="1", so one unit = the full outline */
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: topo-draw 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes topo-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.topo-drift {
+  animation: topo-drift 40s ease-in-out infinite alternate;
+  transform-origin: center;
+}
+@keyframes topo-drift {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-18px, 10px, 0) rotate(2.5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .topo-draw path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .topo-drift,
+  .animate-float,
+  .animate-float-slow,
+  .animate-ping-slow {
+    animation: none;
+  }
+}
+
+/* Thin scrollbars inside panels */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+.thin-scroll-light {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-sand-300) transparent;
+}
+
+/* Native <dialog> */
+dialog.gb-dialog::backdrop {
+  background: rgb(6 31 36 / 0.5);
+  backdrop-filter: blur(3px);
+}
+
+/* MapLibre popup tweaks */
+.maplibregl-popup-content {
+  border-radius: 10px;
+  padding: 8px 11px;
+  box-shadow: 0 8px 24px rgb(16 42 48 / 0.18);
+  font: 500 13px/1.35 var(--font-sans);
+  color: var(--color-ink);
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 11px;
+}
+
+/* Basemap picker: lift its control corner above map legends while open */
+.maplibregl-ctrl-top-right:has(.gb-basemap-open) {
+  z-index: 30;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff;
+  }
+  .print-full {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+  .print-avoid-break {
+    break-inside: avoid;
+  }
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  @page {
+    margin: 14mm;
+  }
+}

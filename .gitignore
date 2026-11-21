@@ -1,0 +1,64 @@
+# Dependencies and builds
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment files and secrets: never commit them (the .env.example templates are kept)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+credentials*.json
+service-account*.json
+.claude/settings.local.json
+
+# Local development database (PGlite), its backups and any database dumps
+# (they contain user accounts and password hashes)
+backend/.localdb/
+backend/.localdb-backup-*/
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.backup
+*.bak
+
+# Generated at install/build time
+frontend/public/maplibre-gl-worker.mjs
+
+# GIS data files (often large / licensed) - keep folder structure only
+gis-processing/data/raw/*
+gis-processing/data/processed/*
+gis-processing/data/reports/*
+!gis-processing/data/**/.gitkeep
+# Import-ready real-world data files (large); only the folder's README is kept
+/download/*
+!/download/README.md
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Tests
+test-results/
+playwright-report/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
