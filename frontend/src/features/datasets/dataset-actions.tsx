@@ -1,7 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
-import { Eye, EyeOff, Trash2, Upload } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -10,9 +10,10 @@ import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatNumber } from '@/lib/format';
 import type { Dataset } from '@/lib/types';
+import { DatasetFormDialog } from './dataset-form-dialog';
 import { ImportDialog } from './import-dialog';
 
-/** Import / publish / delete buttons, shown according to the user's role. `compact`: icon-only Delete (table rows). */
+/** Edit / import / publish / delete buttons, shown according to the user's role. `compact`: table rows (icon-only Delete). */
 export function DatasetActions({
   dataset,
   onChanged,
@@ -29,12 +30,23 @@ export function DatasetActions({
   const [upload, setUpload] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Details window: plain edit, or opened by Publish on a dataset without a source (publishes after saving). */
+  const [editing, setEditing] = useState<'edit' | 'publish' | null>(null);
+
+  const setPublished = async (published: boolean) => {
+    await api(`/datasets/${dataset.id}/${published ? 'publish' : 'unpublish'}`, { method: 'POST' });
+    notify(published ? 'Dataset published to the public portal' : 'Dataset hidden from the public portal');
+  };
 
   const togglePublish = async () => {
+    // A dataset needs its source before it can be published (license attribution): ask for it right away.
+    if (!dataset.isPublished && !dataset.sourceName) {
+      setEditing('publish');
+      return;
+    }
     setBusy(true);
     try {
-      await api(`/datasets/${dataset.id}/${dataset.isPublished ? 'unpublish' : 'publish'}`, { method: 'POST' });
-      notify(dataset.isPublished ? 'Dataset hidden from the public portal' : 'Dataset published to the public portal');
+      await setPublished(!dataset.isPublished);
       onChanged();
     } catch (err) {
       notify(errorMessage(err), 'error');
@@ -43,12 +55,19 @@ export function DatasetActions({
     }
   };
 
+  const editButton = can('planner') ? (
+    <Button size="sm" variant="secondary" icon={<Pencil className="size-3.5" />} onClick={() => setEditing('edit')} title="Name, source, license and attribution">
+      {compact ? 'Edit' : 'Edit details'}
+    </Button>
+  ) : null;
+
   return (
     // No wrapping in table rows: the column then gets the width of the whole button row.
     <div className={clsx('flex items-center gap-1.5', compact ? 'flex-nowrap' : 'flex-wrap')}>
+      {compact ? null : editButton}
       {can('planner') ? (
-        <Button size="sm" variant="secondary" icon={<Upload className="size-3.5" />} onClick={() => setUpload(true)}>
-          Import files
+        <Button size="sm" variant="secondary" icon={<Upload className="size-3.5" />} onClick={() => setUpload(true)} title="Import files into this dataset">
+          {compact ? 'Import' : 'Import files'}
         </Button>
       ) : null}
       {can('admin') ? (
@@ -62,6 +81,7 @@ export function DatasetActions({
           {dataset.isPublished ? 'Unpublish' : 'Publish'}
         </Button>
       ) : null}
+      {compact ? editButton : null}
       {can('planner') && (!dataset.isPublished || can('admin')) ? (
         <Button
           size="sm"
@@ -75,6 +95,17 @@ export function DatasetActions({
           {compact ? null : 'Delete'}
         </Button>
       ) : null}
+      <DatasetFormDialog
+        open={editing !== null}
+        dataset={dataset}
+        publishAfterSave={editing === 'publish'}
+        onClose={() => setEditing(null)}
+        onSaved={async () => {
+          if (editing === 'publish') await setPublished(true);
+          else notify('Dataset details saved');
+          onChanged();
+        }}
+      />
       <ImportDialog
         open={upload}
         dataset={dataset}

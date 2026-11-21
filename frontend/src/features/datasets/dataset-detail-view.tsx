@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, FileUp, Pencil, Upload } from 'lucide-react';
+import { ArrowLeft, FileUp, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -18,7 +18,6 @@ import { useAuth } from '@/lib/auth';
 import { formatDate, formatNumber, formatPercent, KIND_LABEL, LEVEL_LABEL, STATUS_LABEL } from '@/lib/format';
 import type { Dataset } from '@/lib/types';
 import { DatasetActions } from './dataset-actions';
-import { DatasetFormDialog } from './dataset-form-dialog';
 import { ImportDialog } from './import-dialog';
 import { JobReport, JobStatusBadge } from './job-report';
 import { DatasetStatusBadge, KIND_INFO } from './kinds';
@@ -55,7 +54,6 @@ const RECORD_COLUMNS: Record<Dataset['kind'], Column<Row>[]> = {
 export function DatasetDetailView({ id }: { id: string }) {
   const router = useRouter();
   const { can } = useAuth();
-  const [editing, setEditing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [page, setPage] = useState(1);
   const { data, error, isLoading, mutate } = useApi<{ data: Dataset }>(`/datasets/${id}`, {
@@ -120,16 +118,7 @@ export function DatasetDetailView({ id }: { id: string }) {
         description={d.description ?? undefined}
         icon={KIND_INFO[d.kind].icon}
         accent={KIND_INFO[d.kind].accent}
-        actions={
-          <>
-            {can('planner') ? (
-              <Button variant="secondary" size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setEditing(true)}>
-                Edit details
-              </Button>
-            ) : null}
-            <DatasetActions dataset={d} onChanged={refresh} onDeleted={() => router.replace('/admin/datasets')} />
-          </>
-        }
+        actions={<DatasetActions dataset={d} onChanged={refresh} onDeleted={() => router.replace('/admin/datasets')} />}
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -250,7 +239,6 @@ export function DatasetDetailView({ id }: { id: string }) {
         </CardBody>
       </Card>
 
-      <DatasetFormDialog open={editing} onClose={() => setEditing(false)} dataset={d} onSaved={() => void mutate()} />
       <ImportDialog
         open={importing}
         dataset={d}

@@ -127,7 +127,12 @@ export function DatasetsView() {
                       key: 'updated',
                       header: 'Updated',
                       sortValue: (d) => d.updatedAt,
-                      render: (d) => <span className="whitespace-nowrap text-stone-600">{formatDate(d.updatedAt)}</span>,
+                      // Date only (time on hover), so the row's buttons fit on laptop screens.
+                      render: (d) => (
+                        <span className="whitespace-nowrap text-stone-600" title={formatDate(d.updatedAt)}>
+                          {formatDate(d.updatedAt, false)}
+                        </span>
+                      ),
                     },
                     { key: 'actions', header: '', render: (d) => <DatasetActions dataset={d} onChanged={() => void mutate()} compact /> },
                   ]}
