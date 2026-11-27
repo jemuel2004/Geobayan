@@ -25,6 +25,7 @@ service-account*.json
 # (they contain user accounts and password hashes)
 backend/.localdb/
 backend/.localdb-backup-*/
+/backups/
 *.sqlite
 *.sqlite3
 *.db

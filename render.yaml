@@ -1,0 +1,44 @@
+# Render Blueprint for the GeoBayan API (the backend/ folder).
+# Render > New > Blueprint > choose this GitHub repository. Render creates the service below and asks once for
+# every value marked "sync: false". Step-by-step guide: docs/DEPLOY-VERCEL-RENDER-NEON.md
+services:
+  - type: web
+    name: geobayan-api
+    runtime: node
+    plan: free # Starter or higher keeps the API awake (the free plan sleeps after 15 minutes without visits)
+    region: singapore # closest Render region to the Philippines; pick the same region for Neon
+    rootDir: backend
+    # Dev dependencies (TypeScript) are needed to build; they are removed again before the app starts.
+    buildCommand: npm ci --include=dev && npm run build && npm prune --omit=dev
+    # Applies pending database migrations, creates the first administrator if none exists, then starts the API.
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # Neon connection string (Neon > project > Connect, with connection pooling turned off)
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: require
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      # The address of the Vercel site, e.g. https://geobayan.vercel.app (several: comma separated)
+      - key: CORS_ORIGINS
+        sync: false
+      # Render sits behind a proxy: needed for correct visitor addresses and sign-in rate limits
+      - key: TRUST_PROXY
+        value: "1"
+      # First administrator, created on the first start when the database has none
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: UPLOAD_MAX_MB
+        value: "200"

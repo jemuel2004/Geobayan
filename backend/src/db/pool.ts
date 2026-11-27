@@ -16,6 +16,10 @@ export const pool = new pg.Pool({
   connectionString: env.DATABASE_URL,
   max: env.DB_POOL_MAX,
   ssl: sslOption(),
+  // Neon's connection strings ask for SCRAM channel binding (channel_binding=require); node-postgres does not read
+  // that parameter from the URL, so switch it on here when the URL asks for it.
+  enableChannelBinding: /[?&]channel_binding=require\b/i.test(env.DATABASE_URL),
+  // Close idle connections before a serverless database (Neon) suspends and drops them.
   idleTimeoutMillis: 30_000,
 });
 

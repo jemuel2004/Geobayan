@@ -2,6 +2,8 @@
 
 The database, API, web app and data pipeline are deployed separately. Deploy in this order: database → backend → frontend, then load data.
 
+**Quickest path:** Vercel (website) + Render (API) + Neon (database), all from GitHub. Step-by-step guide: [DEPLOY-VERCEL-RENDER-NEON.md](DEPLOY-VERCEL-RENDER-NEON.md). The rest of this page covers other hosts and every setting.
+
 ## 1. Database: PostgreSQL + PostGIS
 
 Use PostgreSQL 14 or newer with PostGIS 3.3 or newer. Options:
@@ -54,7 +56,11 @@ npm start
 
 Health check: `GET /api/health` (returns database status, PostGIS version and vector tile support).
 
-Imports run inside the API process and temporary upload files are deleted afterwards, so ephemeral disks are fine. Run a **single instance** while imports are in use (the import queue is in-process); scale out analysis traffic later by moving the queue and the analysis cache to Redis.
+Imports run inside the API process and temporary upload files are deleted afterwards, so ephemeral disks are fine. Files are read as a stream (GeoJSON feature by feature), so a 512 MB instance handles the national files. Run a **single instance** while imports are in use (the import queue is in-process); scale out analysis traffic later by moving the queue and the analysis cache to Redis.
+
+**Neon and other serverless PostgreSQL:** use the direct connection string (pooling off). `sslmode=require` and `channel_binding=require` in the string are honoured. Copy an existing local database with `scripts/export-local-data.ps1` and `scripts/restore-to-neon.ps1` (see the guide above).
+
+**Render:** [`render.yaml`](../render.yaml) defines the service (`npm run start:prod` applies migrations and creates the first administrator before starting).
 
 ## 3. Frontend (`frontend/`)
 

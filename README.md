@@ -159,7 +159,9 @@ Records = facility points + administrative boundary polygons + population record
 | `frontend/` | Vercel, or any Node.js/Docker host | Build-time env: `NEXT_PUBLIC_API_URL` |
 | `gis-processing/` | Run on a workstation, a scheduled container or CI job | Env: `DATABASE_URL` |
 
-Step-by-step guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+**Ready-made setup: Vercel + Render + Neon** (free plans, deployed from GitHub): follow [docs/DEPLOY-VERCEL-RENDER-NEON.md](docs/DEPLOY-VERCEL-RENDER-NEON.md). The repository includes the Render Blueprint (`render.yaml`) and scripts that copy your local data to Neon.
+
+Other hosts and every setting: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Tests
 
@@ -172,6 +174,7 @@ cd gis-processing && pip install -r requirements-dev.txt && pytest
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md): components, database schema, security, performance
+- [Deploy on Vercel + Render + Neon](docs/DEPLOY-VERCEL-RENDER-NEON.md): step-by-step, from GitHub
 - [Deployment](docs/DEPLOYMENT.md): hosting each part separately, production checklist
 - [API reference](docs/API.md): REST endpoints
 - [Methodology](docs/METHODOLOGY.md): accessibility, 2SFCA, Underserved Index, cleaning and de-duplication, limitations
