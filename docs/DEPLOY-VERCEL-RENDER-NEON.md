@@ -42,7 +42,9 @@ Deploy in this order: **Neon → Render → Vercel → connect them**. It takes 
    powershell -ExecutionPolicy Bypass -File scripts\restore-to-neon.ps1
    ```
    - The first command needs the local database running: start GeoBayan as usual first (`start-geobayan.bat`). Skip it if `backups\geobayan-local.dump` is recent.
-   - The second command asks for the Neon connection string and prints the copied counts at the end. It only works on an empty Neon database, and everything is copied in one go: if something fails, nothing is changed and you can run it again.
+   - The second command asks for the Neon connection string and prints the copied counts at the end. Everything is copied in one go: if something fails, nothing is changed and you can run it again.
+   - It also works after the API has started once (it then created empty tables and your administrator): the empty tables are replaced and the administrator is kept. A database that already holds datasets is never replaced unless you add `-Force`. Afterwards restart the API on Render (*Manual Deploy > Restart service*).
+   - To be sure you copy into the database the live API uses, take the connection string from Render (*geobayan-api > Environment > `DATABASE_URL`*).
    - Both need the PostgreSQL 18 command-line tools (`pg_dump`, `pg_restore`, `psql`), which come with PostgreSQL for Windows.
 
    **B. Start with an empty database.** Do nothing now. The API creates the tables on its first start; then import the files from the `download/` folder on the live site (*Datasets > Import data*). On the free plans this is slower than option A.
@@ -106,7 +108,8 @@ The API only answers browsers coming from the addresses in `CORS_ORIGINS`. To ad
 | Render: "Set ADMIN_PASSWORD" in the logs | Add `ADMIN_PASSWORD` (it is needed only while the database has no administrator) |
 | Render: "ADMIN_PASSWORD is too weak" | Use at least 8 characters with letters and numbers |
 | `/api/health` shows a database error | Copy the connection string again from Neon (*Connect*, pooling off) into `DATABASE_URL` |
-| `restore-to-neon.ps1`: "already has GeoBayan tables" | The database is not empty: create a new Neon project or branch, or use option B |
+| `restore-to-neon.ps1`: "already holds N dataset(s)" | The live database already has data: keep it, or run again with `-Force` to replace it all with your local copy |
+| The live site has no data, but nothing failed | The copy (step 1, option A) has not been run: deploying never moves database contents. Run `restore-to-neon.ps1`, then restart the API on Render |
 | The first page after a while is slow | The free Render API is waking up |
 | The public map shows no facilities | Publish the facilities dataset (step 5) |
 
