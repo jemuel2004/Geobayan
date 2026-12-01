@@ -54,7 +54,7 @@ export function BasemapSwitcher({ value, onChange }: { value: BasemapId; onChang
           aria-expanded={open}
           aria-haspopup="menu"
           title="Basemap"
-          className={clsx('flex size-[29px] items-center justify-center rounded-[4px] transition', open ? 'text-brand-700' : 'text-[#333]')}
+          className={clsx('flex size-[29px] items-center justify-center rounded-[4px] transition pointer-coarse:size-10', open ? 'text-brand-700' : 'text-[#333]')}
         >
           <Layers className="size-[17px]" aria-hidden />
         </button>

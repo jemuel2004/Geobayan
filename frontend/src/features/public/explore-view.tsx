@@ -126,7 +126,8 @@ export function ExploreView() {
   return (
     <div className="relative lg:h-dvh lg:overflow-hidden">
       {/* map: below the fixed header; full-bleed on desktop */}
-      <div className="h-[60dvh] min-h-[380px] pt-16 lg:absolute lg:inset-0 lg:h-auto">
+      {/* Never taller than the screen (a phone held sideways is only ~340px tall). */}
+      <div className="h-[60dvh] min-h-[min(380px,calc(100dvh-1rem))] pt-16 lg:absolute lg:inset-0 lg:h-auto">
         <AreaFacilityMap
           scope="public"
           metric="per10k"
@@ -158,17 +159,24 @@ export function ExploreView() {
 
       {picking ? (
         <div className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 animate-fade-in">
-          <p className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white shadow-lift">Click the map to set your starting point</p>
+          <p className="max-w-[calc(100vw-2rem)] rounded-full bg-ink px-4 py-2 text-center text-sm font-semibold text-white shadow-lift">
+            <span className="pointer-coarse:hidden">Click</span>
+            <span className="hidden pointer-coarse:inline">Tap</span> the map to set your starting point
+          </p>
         </div>
       ) : null}
 
       {/* floating panel */}
-      <aside className="relative z-10 flex flex-col border-t border-stone-200 bg-white lg:absolute lg:bottom-4 lg:left-4 lg:top-20 lg:w-[384px] lg:rounded-3xl lg:border-0 lg:bg-white/90 lg:shadow-lift lg:ring-1 lg:ring-stone-200/70 lg:backdrop-blur-xl">
+      <aside className="relative z-10 flex flex-col border-t border-stone-200 bg-white lg:absolute lg:bottom-4 lg:left-4 lg:top-20 lg:w-[384px] lg:rounded-2xl lg:border-0 lg:shadow-lift lg:ring-1 lg:ring-stone-200/70">
         {/* search */}
         <div className="relative z-20 p-4 pb-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-stone-400" aria-hidden />
             <input
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -177,13 +185,13 @@ export function ExploreView() {
               onFocus={() => setSearchOpen(true)}
               placeholder="Search a place or facility"
               aria-label="Search a place or facility"
-              className="h-11 w-full rounded-2xl border border-sand-200 bg-sand-50 pl-10 pr-10 text-sm text-ink transition placeholder:text-stone-400 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100"
+              className="h-11 w-full rounded-xl border border-sand-200 bg-sand-50 pl-10 pr-11 text-sm text-ink transition placeholder:text-stone-400 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100 [&::-webkit-search-cancel-button]:hidden"
             />
             {search ? (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 hover:bg-sand-100 hover:text-stone-700"
+                className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 hover:bg-sand-100 hover:text-stone-700"
                 aria-label="Clear search"
               >
                 <X className="size-4" />
@@ -241,16 +249,16 @@ export function ExploreView() {
 
         {/* area summary */}
         <div className="px-4">
-          <div className="rounded-2xl bg-gradient-to-br from-brand-700 to-brand-950 p-4 text-white">
+          <div className="rounded-xl bg-brand-950 p-4 text-white">
             {areaCode ? (
               <nav aria-label="Area" className="mb-1 flex flex-wrap items-center gap-1 text-xs text-white/60">
-                <button type="button" className="hover:text-white" onClick={() => setAreaCode(null)}>
+                <button type="button" className="-my-1.5 py-1.5 hover:text-white" onClick={() => setAreaCode(null)}>
                   Philippines
                 </button>
                 {breadcrumb.map((b) => (
                   <span key={b.code} className="inline-flex items-center gap-1">
                     <ChevronRight className="size-3 text-white/35" aria-hidden />
-                    <button type="button" className="hover:text-white" onClick={() => setAreaCode(b.code)}>
+                    <button type="button" className="-my-1.5 py-1.5 hover:text-white" onClick={() => setAreaCode(b.code)}>
                       {b.name}
                     </button>
                   </span>

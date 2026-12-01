@@ -64,6 +64,7 @@ export function DataTable<T>({
               <th
                 key={c.key}
                 scope="col"
+                aria-sort={sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
                 className={clsx(
                   'border-b border-sand-200 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-stone-500',
                   c.align === 'right' ? 'text-right' : 'text-left',
@@ -71,7 +72,7 @@ export function DataTable<T>({
                 )}
               >
                 {c.sortValue ? (
-                  <button type="button" onClick={() => toggle(c.key)} className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-stone-900">
+                  <button type="button" onClick={() => toggle(c.key)} className="-my-2 inline-flex items-center gap-1 py-2 uppercase tracking-wider hover:text-stone-900">
                     {c.header}
                     {sort?.key === c.key ? (
                       sort.dir === 'asc' ? <ArrowUp className="size-3" aria-label="ascending" /> : <ArrowDown className="size-3" aria-label="descending" />

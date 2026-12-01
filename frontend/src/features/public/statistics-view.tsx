@@ -1,6 +1,5 @@
 'use client';
 
-import { Gauge, Map as MapIcon, MapPinned, MapPin, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AreaPicker } from '@/components/area-picker';
 import { BarListChart } from '@/components/charts/bar-list-chart';
@@ -52,22 +51,12 @@ export function StatisticsView() {
 
   return (
     <div>
-      <PageHero
-        eyebrow="Statistics"
-        title={
-          <>
-            Compare areas, <span className="text-gradient">side by side.</span>
-          </>
-        }
-        description="Population and mapped facilities, from region down to barangay."
-      />
+      <PageHero eyebrow="Statistics" title="Compare areas, side by side." description="Population and mapped facilities, from region down to barangay." />
 
       <div className="relative z-10 mx-auto -mt-10 max-w-7xl px-4 pb-24 sm:px-6">
         <Reveal>
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-3 shadow-lift ring-1 ring-stone-200/70">
-            <span className="flex items-center gap-2 pl-2 pr-1 text-sm font-semibold text-ink">
-              <MapPin className="size-4 text-coral-500" aria-hidden /> Area
-            </span>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-white p-3 shadow-soft ring-1 ring-sand-200">
+            <span className="pl-2 pr-1 text-sm font-semibold text-ink">Area</span>
             <AreaPicker scope="public" value={areaCode} onChange={setAreaCode} maxLevel="municipality" nationalLabel="All regions (Philippines)" />
             <InfoTip className="ml-auto mr-1" label="About these figures">
               Published datasets only. Population uses the latest census available for each area.
@@ -84,28 +73,20 @@ export function StatisticsView() {
 
           {data ? (
             <div className={isValidating ? 'is-refreshing space-y-6' : 'space-y-6'}>
-              <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 {[
                   {
                     label: 'Population',
                     value: data.summary.population,
                     format: formatCompact,
-                    icon: <Users />,
-                    accent: 'sun' as const,
                     sub: `${formatNumber(data.summary.areasWithPopulation)} of ${formatNumber(data.summary.areas)} areas with census`,
                   },
-                  { label: 'Facilities', value: data.summary.facilities, format: formatCompact, icon: <MapPinned />, accent: 'coral' as const },
-                  {
-                    label: 'Per 10,000 people',
-                    value: data.summary.facilitiesPer10k,
-                    format: (n: number) => formatNumber(n, 2),
-                    icon: <Gauge />,
-                    accent: 'ocean' as const,
-                  },
-                  { label: 'Land area', value: data.summary.areaKm2, format: (n: number) => `${formatCompact(n)} km²`, icon: <MapIcon />, accent: 'leaf' as const },
+                  { label: 'Facilities', value: data.summary.facilities, format: formatCompact, sub: undefined },
+                  { label: 'Per 10,000 people', value: data.summary.facilitiesPer10k, format: (n: number) => formatNumber(n, 2), sub: undefined },
+                  { label: 'Land area', value: data.summary.areaKm2, format: (n: number) => `${formatCompact(n)} km²`, sub: undefined },
                 ].map((s, i) => (
-                  <Reveal key={s.label} delay={i * 80}>
-                    <StatTile label={s.label} value={s.value} format={s.format} icon={s.icon} accent={s.accent} sub={s.sub} className="h-full" />
+                  <Reveal key={s.label} delay={i * 60}>
+                    <StatTile label={s.label} value={s.value} format={s.format} sub={s.sub} className="h-full" />
                   </Reveal>
                 ))}
               </section>

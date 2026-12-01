@@ -1,11 +1,10 @@
 'use client';
 
 import clsx from 'clsx';
-import { ArrowUpRight, LayoutDashboard, LogIn, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { TopoLines } from '@/components/decor/topo-lines';
 import { useScrolledPast } from '@/components/decor/scroll-progress';
 import { ButtonLink } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
@@ -20,7 +19,7 @@ const NAV = [
   { href: '/about', label: 'About' },
 ];
 
-/** Pages that start with a dark hero band: the header is transparent over it. */
+/** Pages that start with a dark band: the header is transparent over it until the page scrolls. */
 const DARK_TOP = ['/', '/statistics', '/data', '/about'];
 
 export function PublicHeader() {
@@ -39,58 +38,52 @@ export function PublicHeader() {
   return (
     <header
       className={clsx(
-        'no-print fixed inset-x-0 top-0 z-50 transition-all duration-300',
-        dark ? 'h-20 bg-transparent' : 'h-16 border-b border-stone-200/70 bg-white/85 shadow-soft backdrop-blur-xl',
+        'no-print fixed inset-x-0 top-0 z-50 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] transition-[background-color,border-color,height] duration-300',
+        dark ? 'h-20 border-b border-transparent bg-transparent' : 'h-16 border-b border-sand-200 bg-plane/95 backdrop-blur-md',
       )}
     >
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-full max-w-7xl items-center gap-4 px-4 sm:px-6">
         <Link href="/" aria-label={`${siteName} home`} className="shrink-0">
           <Logo name={siteName} light={dark} />
         </Link>
 
-        <nav
-          aria-label="Main"
-          className={clsx(
-            'hidden items-center gap-1 rounded-full p-1 transition-colors md:flex',
-            dark ? 'bg-white/10 ring-1 ring-inset ring-white/15 backdrop-blur-md' : 'bg-sand-100/80 ring-1 ring-inset ring-sand-200',
-          )}
-        >
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={clsx(
-                'rounded-full px-4 py-1.5 text-sm font-semibold transition-all',
-                isActive(item.href)
-                  ? dark
-                    ? 'bg-white text-brand-900 shadow-sm'
-                    : 'bg-white text-brand-700 shadow-sm'
-                  : dark
-                    ? 'text-white/75 hover:text-white'
-                    : 'text-stone-500 hover:text-ink',
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
+        <nav aria-label="Main" className="ml-6 hidden items-center gap-1 md:flex">
+          {NAV.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={clsx(
+                  'relative rounded-md px-3 py-2 text-sm font-semibold transition-colors',
+                  active ? (dark ? 'text-white' : 'text-ink') : dark ? 'text-white/70 hover:text-white' : 'text-stone-500 hover:text-ink',
+                )}
+              >
+                {item.label}
+                {active ? <span aria-hidden className={clsx('absolute inset-x-3 -bottom-px h-0.5 rounded-full', dark ? 'bg-sun-300' : 'bg-brand-600')} /> : null}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {status === 'authenticated' ? (
-            <ButtonLink href="/admin" size="sm" variant={dark ? 'light' : 'primary'} icon={<LayoutDashboard className="size-4" />}>
-              <span className="hidden sm:inline">Dashboard</span>
+            <ButtonLink href="/admin" size="sm" variant={dark ? 'light' : 'primary'} className="pointer-coarse:h-10">
+              Dashboard
             </ButtonLink>
           ) : (
-            <ButtonLink href="/login" size="sm" variant={dark ? 'light' : 'secondary'} icon={<LogIn className="size-4" />}>
-              <span className="hidden sm:inline">Sign in</span>
+            <ButtonLink href="/login" size="sm" variant={dark ? 'light' : 'secondary'} className="pointer-coarse:h-10">
+              Sign in
             </ButtonLink>
           )}
           <button
             type="button"
-            className={clsx('rounded-xl p-2 md:hidden', dark ? 'text-white hover:bg-white/10' : 'text-stone-600 hover:bg-sand-100')}
+            className={clsx('flex size-10 items-center justify-center rounded-lg md:hidden', dark ? 'text-white hover:bg-white/10' : 'text-stone-700 hover:bg-sand-100')}
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
-            aria-label="Toggle navigation"
+            aria-controls="mobile-nav"
+            aria-label={open ? 'Close menu' : 'Open menu'}
           >
             {open ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
@@ -98,14 +91,15 @@ export function PublicHeader() {
       </div>
 
       {open ? (
-        <nav className="absolute inset-x-4 top-full mt-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-lift animate-fade-in md:hidden" aria-label="Mobile">
+        <nav id="mobile-nav" className="absolute inset-x-0 top-full border-b border-sand-200 bg-white px-2 pb-3 pt-1 shadow-lift animate-fade-in md:hidden" aria-label="Mobile">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive(item.href) ? 'page' : undefined}
               className={clsx(
-                'block rounded-xl px-4 py-2.5 text-sm font-semibold',
-                isActive(item.href) ? 'bg-brand-50 text-brand-700' : 'text-stone-700 hover:bg-sand-50',
+                'block rounded-lg px-4 py-3 text-base font-semibold',
+                isActive(item.href) ? 'bg-brand-50 text-brand-800' : 'text-stone-700 hover:bg-sand-50',
               )}
             >
               {item.label}
@@ -127,22 +121,20 @@ export function PublicFooter() {
     { title: 'For LGUs', links: [{ href: '/login', label: 'Sign in' }, { href: '/admin', label: 'Admin portal' }] },
   ];
   return (
-    <footer className="no-print relative overflow-hidden bg-brand-950 text-white">
-      <TopoLines className="absolute inset-0 h-full w-full text-white/[0.05]" animate={false} />
-      <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)]">
-        <div>
+    <footer className="no-print bg-brand-950 pb-[env(safe-area-inset-bottom)] text-white">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-14 sm:grid-cols-3 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+        <div className="col-span-2 sm:col-span-3 md:col-span-1">
           <Logo light />
-          <p className="mt-3 max-w-xs text-sm text-white/60">Mapping community services for every barangay.</p>
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-white/60">Mapping community services for every barangay, from open data.</p>
         </div>
         {columns.map((c) => (
           <div key={c.title}>
-            <p className="text-xs font-semibold uppercase tracking-widest text-sun-300">{c.title}</p>
-            <ul className="mt-3 space-y-2">
+            <h2 className="text-sm font-semibold text-white">{c.title}</h2>
+            <ul className="mt-3 space-y-1">
               {c.links.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="group inline-flex items-center gap-1 text-sm text-white/70 transition hover:text-white">
+                  <Link href={l.href} className="inline-block py-1 text-sm text-white/65 transition hover:text-white hover:underline pointer-coarse:py-2">
                     {l.label}
-                    <ArrowUpRight className="size-3.5 opacity-0 transition group-hover:opacity-100" aria-hidden />
                   </Link>
                 </li>
               ))}
@@ -150,8 +142,8 @@ export function PublicFooter() {
           </div>
         ))}
       </div>
-      <div className="relative border-t border-white/10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-white/45 sm:flex-row sm:justify-between sm:px-6">
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-white/50 sm:flex-row sm:justify-between sm:px-6">
           <p>© {year} GeoBayan</p>
           <p>
             Map data ©{' '}

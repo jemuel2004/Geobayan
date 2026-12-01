@@ -16,7 +16,7 @@ import { BasemapSwitcher } from './basemap-switcher';
  * which scripts/copy-maplibre-worker.mjs places in /public.
  */
 let workerConfigured = false;
-function configureWorker() {
+export function configureWorker() {
   if (workerConfigured) return;
   maplibregl.setWorkerUrl(new URL('/maplibre-gl-worker.mjs', window.location.origin).href);
   workerConfigured = true;

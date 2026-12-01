@@ -67,7 +67,8 @@ export function MapOverlay({ position, children }: { position: 'top-left' | 'bot
     'top-left': 'left-3 top-3',
     'bottom-left': 'bottom-8 left-3',
     'top-right': 'right-12 top-3',
-    'bottom-right': 'bottom-8 right-3',
+    // Above the attribution button, which grows to 32px on touch screens.
+    'bottom-right': 'bottom-8 right-3 pointer-coarse:bottom-14',
   }[position];
   return <div className={clsx('pointer-events-none absolute z-10 flex flex-col gap-2', pos)}>{children}</div>;
 }

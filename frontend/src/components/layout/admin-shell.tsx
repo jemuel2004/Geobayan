@@ -177,9 +177,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {/* ------------------------------------------------------------ sidebar */}
       <aside
         className={clsx(
-          'no-print fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden bg-gradient-to-b from-brand-900 via-brand-950 to-[#041619] text-white transition-[width,transform] duration-300 lg:translate-x-0',
+          'no-print fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden bg-gradient-to-b from-brand-900 via-brand-950 to-[#041619] text-white transition-[width,transform,visibility] duration-300 lg:translate-x-0',
           collapsed && 'lg:w-20',
-          open ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
+          // Closed on a phone or tablet, the drawer is also invisible: its links are then out of the tab order and
+          // hidden from screen readers instead of being focusable off screen.
+          open ? 'visible translate-x-0 shadow-2xl' : '-translate-x-full max-lg:invisible',
         )}
       >
         <TopoLines

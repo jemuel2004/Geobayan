@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import clsx from 'clsx';
+import { useCallback, useMemo, useState } from 'react';
 import { classify, colorFor, legendFor } from '@/lib/classify';
 import { formatNumber } from '@/lib/format';
 import { CLUSTER, OTHER } from '@/lib/palette';
@@ -66,6 +67,8 @@ export default function AreaFacilityMap(props: AreaFacilityMapProps) {
   );
   const fillFor = useCallback((p: BoundaryProps) => colorFor(m.value(p), classes), [m, classes]);
   const areaLegend = useMemo(() => legendFor(classes, (n) => formatNumber(n, m.digits)), [classes, m]);
+  // Below 1024px the two legends would cover half the map: they fold behind a "Legend" button.
+  const [legendOpen, setLegendOpen] = useState(false);
 
   const facilityLegend = [
     ...props.highlight
@@ -108,8 +111,22 @@ export default function AreaFacilityMap(props: AreaFacilityMapProps) {
       {props.onPick ? <PickPoint enabled={Boolean(props.picking)} onPick={props.onPick} /> : null}
       <FlyTo target={props.flyTarget} />
       <MapOverlay position={props.legendPosition ?? 'bottom-left'}>
-        <MapLegend title="Facilities" items={facilityLegend} />
-        <MapLegend title={m.label} items={areaLegend} note="Shading compares the areas shown (quantile classes)." />
+        <div id="map-legends" className={clsx('flex flex-col gap-2', !legendOpen && 'max-lg:hidden')}>
+          <MapLegend title="Facilities" items={facilityLegend} />
+          <MapLegend title={m.label} items={areaLegend} note="Shading compares the areas shown (quantile classes)." />
+        </div>
+        <button
+          type="button"
+          onClick={() => setLegendOpen((o) => !o)}
+          aria-expanded={legendOpen}
+          aria-controls="map-legends"
+          className={clsx(
+            'pointer-events-auto min-h-10 rounded-full bg-white/95 px-4 text-sm font-semibold text-stone-700 shadow-soft ring-1 ring-stone-200 hover:text-ink lg:hidden',
+            props.legendPosition === 'bottom-right' ? 'self-end' : 'self-start',
+          )}
+        >
+          {legendOpen ? 'Hide legend' : 'Legend'}
+        </button>
       </MapOverlay>
     </MapView>
   );

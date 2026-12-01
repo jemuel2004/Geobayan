@@ -35,18 +35,22 @@ export function HeroSearch() {
 
   return (
     <div className="relative mt-8 max-w-xl">
-      <form onSubmit={submit} className="flex items-center gap-2 rounded-2xl bg-white p-1.5 shadow-lift ring-1 ring-white/20">
-        <Search className="ml-3 size-5 shrink-0 text-stone-400" aria-hidden />
+      <form role="search" onSubmit={submit} className="flex items-center gap-2 rounded-xl bg-white p-1.5 ring-1 ring-white/10 focus-within:ring-2 focus-within:ring-sun-300">
+        <Search className="ml-2.5 size-5 shrink-0 text-stone-400" aria-hidden />
         <input
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          spellCheck={false}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setTimeout(() => setFocused(false), 150)}
           placeholder="Search a barangay, city or facility"
           aria-label="Search a barangay, city or facility"
-          className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-stone-400 focus:outline-none"
+          className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-stone-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
-        <button type="submit" className="h-11 shrink-0 rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white transition hover:bg-brand-700">
+        <button type="submit" className="h-11 shrink-0 rounded-lg bg-brand-600 px-5 text-sm font-semibold text-white transition hover:bg-brand-700">
           Search
         </button>
       </form>

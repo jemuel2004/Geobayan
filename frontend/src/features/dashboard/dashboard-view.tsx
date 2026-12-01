@@ -229,7 +229,7 @@ export function DashboardView() {
               title="Recent imports"
               icon={<IconTile icon={<History />} accent="ube" size="sm" />}
               actions={
-                <Link href="/admin/datasets" className="text-xs font-semibold text-brand-700 hover:underline">
+                <Link href="/admin/datasets" className="-my-2 inline-block py-2 text-xs font-semibold text-brand-700 hover:underline">
                   View all
                 </Link>
               }

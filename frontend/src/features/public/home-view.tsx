@@ -1,264 +1,201 @@
 'use client';
 
 import clsx from 'clsx';
-import {
-  ArrowRight,
-  ChartColumn,
-  ChevronDown,
-  Database,
-  FileCheck2,
-  LogIn,
-  Map as MapIcon,
-  MapPinned,
-  MousePointerClick,
-  Navigation,
-  Radar,
-  ScanSearch,
-  TriangleAlert,
-  Users,
-} from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BarListChart } from '@/components/charts/bar-list-chart';
 import { ChartFrame } from '@/components/charts/chart-frame';
 import { TopoLines } from '@/components/decor/topo-lines';
 import { AnnouncementChip } from '@/components/layout/public-banners';
-import { CountUp } from '@/components/motion/count-up';
 import { Reveal } from '@/components/motion/reveal';
 import { ButtonLink } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { Alert } from '@/components/ui/feedback';
-import { IconTile, type Accent } from '@/components/ui/icon-tile';
 import { useApi } from '@/lib/api';
-import { formatCompact, formatNumber } from '@/lib/format';
+import { formatCompact, formatDate, formatNumber } from '@/lib/format';
 import { useCategories } from '@/lib/hooks';
-import type { Overview } from '@/lib/types';
+import type { AreaStatRow, Dataset, Overview } from '@/lib/types';
 import { HeroSearch } from './hero-search';
-import { HeroVisual } from './hero-visual';
+import { NearestPreview } from './nearest-preview';
 import { ServiceExplorer } from './service-explorer';
 
-function SectionHead({ eyebrow, title, center = false }: { eyebrow: string; title: ReactNode; center?: boolean }) {
+/** A section's short label, title and optional one-line summary. */
+function SectionHead({ label, title, text, className }: { label: string; title: ReactNode; text?: ReactNode; className?: string }) {
   return (
-    <div className={clsx(center && 'text-center')}>
-      <Reveal>
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-coral-600">{eyebrow}</p>
-      </Reveal>
-      <Reveal delay={80}>
-        <h2 className={clsx('mt-3 max-w-2xl text-3xl font-semibold leading-tight text-ink sm:text-[40px]', center && 'mx-auto')}>{title}</h2>
-      </Reveal>
+    <div className={className}>
+      <p className="text-sm font-semibold text-brand-700">{label}</p>
+      <h2 className="mt-2 max-w-2xl text-balance text-3xl font-semibold leading-[1.1] text-ink sm:text-4xl">{title}</h2>
+      {text ? <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-stone-600">{text}</p> : null}
     </div>
   );
 }
 
+/**
+ * The public home page. Its visuals are the system's own live data (nearest services on a map, national figures,
+ * regional rankings, gaps), not decoration: what a visitor sees is what the portal does.
+ */
 export function HomeView() {
   const { data, error } = useApi<{ data: Overview }>('/public/summary');
-  const { data: datasets } = useApi<{ data: unknown[] }>('/public/datasets');
+  const { data: datasets } = useApi<{ data: Dataset[] }>('/public/datasets');
+  const { data: regions } = useApi<{ data: AreaStatRow[] }>('/public/statistics?level=region');
   const { categories, groups } = useCategories(true);
   const o = data?.data;
 
-  const groupTotal = (code: string) => (o ? o.byCategory.filter((c) => c.groupCode === code).reduce((s, c) => s + c.count, 0) : null);
   const gaps = (o?.barangaysWithout ?? []).map((b) => ({ label: b.name, value: b.barangays })).sort((a, b) => b.value - a.value);
   const topGap = gaps[0];
+  const topRegions = (regions?.data ?? [])
+    .filter((r) => r.facilitiesPer10k !== null)
+    .sort((a, b) => b.facilitiesPer10k! - a.facilitiesPer10k!)
+    .slice(0, 3);
+  const published = datasets?.data ?? [];
+  const lastPublished = published.map((d) => d.publishedAt).filter(Boolean).sort().at(-1) ?? null;
 
-  const stats: { label: string; value: number | null | undefined; format?: (n: number) => string; icon: ReactNode; accent: Accent }[] = [
-    { label: 'Facilities mapped', value: o?.totals.facilities, icon: <MapPinned />, accent: 'coral' },
-    { label: 'Barangays', value: o?.totals.barangays, icon: <MapIcon />, accent: 'ocean' },
-    { label: 'Residents', value: o?.totals.population, format: formatCompact, icon: <Users />, accent: 'sun' },
-    { label: 'Open datasets', value: datasets ? datasets.data.length : undefined, icon: <Database />, accent: 'ube' },
+  const stats: { label: string; value: string; note?: string }[] = [
+    { label: 'Facilities mapped', value: o ? formatNumber(o.totals.facilities) : '—' },
+    { label: 'Barangays covered', value: o ? formatNumber(o.totals.barangays) : '—' },
+    { label: 'Residents', value: o ? formatCompact(o.totals.population) : '—', note: o?.totals.censusYear ? `${o.totals.censusYear} census` : undefined },
+    { label: 'Open datasets', value: datasets ? formatNumber(published.length) : '—' },
   ];
 
   return (
     <div>
       {/* ------------------------------------------------------------ hero */}
-      <section className="relative bg-brand-950 pb-32 text-white">
-        <div aria-hidden className="absolute inset-0 overflow-hidden">
-          <div className="absolute -left-40 top-16 size-[520px] rounded-full bg-brand-500/30 blur-3xl" />
-          <div className="absolute -right-24 bottom-10 size-[460px] rounded-full bg-ube-500/20 blur-3xl" />
-          <div className="absolute left-1/2 top-1/3 size-[300px] rounded-full bg-sun-400/10 blur-3xl" />
-          <TopoLines
-            className="absolute inset-0 h-full w-full text-white/[0.08]"
-            centers={[
-              { x: 980, y: 230, seed: 1.3 },
-              { x: 160, y: 720, seed: 4.1 },
-            ]}
-            rings={11}
-          />
-          <svg className="absolute inset-x-0 -bottom-px h-16 w-full text-plane sm:h-24" viewBox="0 0 1440 96" preserveAspectRatio="none">
-            <path d="M0 96V52C200 20 420 4 720 24s540 52 720 20v52Z" fill="currentColor" />
-          </svg>
-        </div>
-
-        <div className="relative z-20 mx-auto grid min-h-[calc(100svh-8rem)] max-w-7xl items-center gap-12 px-4 pt-28 sm:px-6 lg:grid-cols-[1.08fr_1fr] lg:pt-32">
-          <div>
-            <Reveal>
-              <AnnouncementChip />
-            </Reveal>
-            <Reveal delay={60}>
-              <p className="mt-6 inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.24em] text-sun-300">
-                <span aria-hidden className="h-px w-8 bg-sun-300/70" />
-                Para sa bawat barangay
-              </p>
-            </Reveal>
-            <Reveal as="h1" delay={120} className="mt-4 text-[44px] font-semibold leading-[0.98] sm:text-6xl xl:text-[66px]">
+      <section className="relative overflow-hidden bg-brand-950 text-white">
+        <TopoLines
+          className="absolute inset-0 h-full w-full text-white/[0.045]"
+          animate={false}
+          centers={[
+            { x: 1080, y: 160, seed: 1.3 },
+            { x: 140, y: 760, seed: 4.1 },
+          ]}
+          rings={9}
+        />
+        <div className="relative mx-auto grid max-w-7xl gap-12 px-4 pb-16 pt-28 sm:px-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-center lg:gap-16 lg:pb-24 lg:pt-36 xl:grid-cols-[minmax(0,1fr)_28rem]">
+          <div className="max-w-2xl">
+            <AnnouncementChip />
+            <p className="text-sm font-semibold text-sun-300">Para sa bawat barangay</p>
+            <h1 className="mt-4 text-[42px] font-semibold leading-[1.02] tracking-[-0.03em] sm:text-6xl xl:text-[68px]">
               Know what&apos;s near.
               <br />
-              <span className="text-gradient">See what&apos;s missing.</span>
-            </Reveal>
-            <Reveal delay={200}>
-              <p className="mt-6 max-w-md text-lg text-white/65">Health centers, schools and safe places, mapped for every community.</p>
-            </Reveal>
-            <Reveal delay={260} className="relative z-30">
-              <HeroSearch />
-            </Reveal>
-            <Reveal delay={320}>
-              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-                <Link href="/explore" className="group inline-flex items-center gap-2 font-semibold text-white transition hover:text-sun-300">
-                  <MapIcon className="size-4" aria-hidden /> Open the map
-                  <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
-                </Link>
-                <Link href="/statistics" className="inline-flex items-center gap-2 font-semibold text-white/70 transition hover:text-white">
-                  <ChartColumn className="size-4" aria-hidden /> Compare areas
-                </Link>
-              </div>
-            </Reveal>
+              <span className="text-sun-300">See what&apos;s missing.</span>
+            </h1>
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/70">
+              Health centers, schools and other public services, mapped for every community and open for anyone to check.
+            </p>
+            <HeroSearch />
+            <div className="mt-5 flex flex-wrap gap-x-7 gap-y-2 text-sm font-semibold">
+              <Link href="/explore" className="-my-2 py-2 text-white underline-offset-4 hover:underline">
+                Open the map →
+              </Link>
+              <Link href="/statistics" className="-my-2 py-2 text-white/70 underline-offset-4 hover:text-white hover:underline">
+                Compare areas
+              </Link>
+              <Link href="/data" className="-my-2 py-2 text-white/70 underline-offset-4 hover:text-white hover:underline">
+                Open data
+              </Link>
+            </div>
           </div>
-          <Reveal variant="zoom" delay={200} className="hidden lg:block">
-            <HeroVisual health={groupTotal('health')} schools={groupTotal('education')} />
-          </Reveal>
+          <NearestPreview />
         </div>
 
-        <a
-          href="#overview"
-          className="absolute bottom-24 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45 transition hover:text-white lg:flex"
-        >
-          Scroll
-          <ChevronDown className="size-4 animate-bounce" aria-hidden />
-        </a>
-      </section>
-
-      {/* ------------------------------------------------------ key figures */}
-      <section id="overview" aria-label="Key figures" className="relative z-10 mx-auto -mt-24 max-w-6xl scroll-mt-28 px-4 sm:px-6">
-        <Reveal>
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-sand-200 shadow-lift ring-1 ring-stone-200/70 lg:grid-cols-4">
-            {stats.map((s) => (
-              <div key={s.label} className="flex items-center gap-4 bg-white p-5 sm:p-6">
-                <IconTile icon={s.icon} accent={s.accent} size="lg" className="hidden sm:inline-flex" />
-                <div className="min-w-0">
-                  <p className="font-display text-2xl font-semibold text-ink sm:text-[30px] sm:leading-9">
-                    <CountUp value={s.value} format={s.format} />
-                  </p>
-                  <p className="text-sm text-stone-500">{s.label}</p>
-                </div>
+        {/* Key figures: plain numbers on hairlines, straight from the published data. */}
+        <div className="relative border-t border-white/10">
+          <dl className="mx-auto grid max-w-7xl grid-cols-2 px-4 sm:px-6 lg:grid-cols-4">
+            {stats.map((s, i) => (
+              <div
+                key={s.label}
+                className={clsx(
+                  'border-white/10 py-6 lg:py-8',
+                  i % 2 === 1 && 'border-l pl-5',
+                  i >= 2 && 'border-t lg:border-t-0',
+                  i >= 1 && 'lg:border-l lg:pl-8',
+                )}
+              >
+                <dt className="text-sm text-white/60">{s.label}</dt>
+                <dd className="tabular mt-1 font-display text-3xl font-semibold sm:text-4xl">{s.value}</dd>
+                {s.note ? <dd className="mt-0.5 text-xs text-white/45">{s.note}</dd> : null}
               </div>
             ))}
-          </div>
-        </Reveal>
-        {error ? (
-          <Alert tone={error.status === 503 ? 'warning' : 'danger'} className="mt-4">
-            {error.status === 503 ? 'The public portal is currently unavailable.' : `Could not load figures: ${error.message}`}
-          </Alert>
-        ) : null}
+          </dl>
+        </div>
       </section>
 
-      {/* ------------------------------------------------------------ bento */}
-      <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
-        <SectionHead eyebrow="What you can do" title="One map, three quick answers" />
-        <div className="mt-12 grid gap-5 lg:grid-cols-3 lg:grid-rows-2">
-          <Reveal className="lg:col-span-2 lg:row-span-2">
-            <Link
-              href="/explore"
-              className="group relative flex h-full min-h-[360px] flex-col justify-end overflow-hidden rounded-3xl bg-gradient-to-br from-brand-700 to-brand-950 p-7 text-white shadow-lift sm:p-9"
-            >
-              <NearestIllustration />
-              <div className="relative max-w-sm">
-                <IconTile icon={<Navigation />} accent="sun" size="lg" solid />
-                <h3 className="mt-5 text-2xl font-semibold sm:text-3xl">Find the nearest service</h3>
-                <p className="mt-2 text-white/65">Use your location or tap the map. We list what&apos;s closest.</p>
-                <span className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-sun-300">
-                  Try it on the map <ArrowRight className="size-4 transition group-hover:translate-x-1" aria-hidden />
-                </span>
-              </div>
-            </Link>
-          </Reveal>
-          <Reveal delay={120}>
-            <BentoTile
-              href="/statistics"
-              icon={<ChartColumn />}
-              accent="coral"
-              title="Compare areas"
-              text="Facilities per 10,000 residents, region to barangay."
-              tint="from-coral-50 to-white"
-            />
-          </Reveal>
-          <Reveal delay={220}>
-            <BentoTile
-              href="/data"
-              icon={<FileCheck2 />}
-              accent="ube"
-              title="Open data"
-              text="Every dataset with its source, license and date."
-              tint="from-ube-50 to-white"
-            />
-          </Reveal>
+      {error ? (
+        <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+          <Alert tone={error.status === 503 ? 'warning' : 'danger'}>
+            {error.status === 503 ? 'The public portal is currently unavailable.' : `Could not load figures: ${error.message}`}
+          </Alert>
         </div>
+      ) : null}
+
+      {/* ----------------------------------------------------- what you can do */}
+      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-28">
+        <Reveal>
+          <SectionHead label="What you can do" title="Three questions, answered with one map" />
+        </Reveal>
+        <Reveal delay={80}>
+          <ol className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-sand-200 ring-1 ring-sand-200 md:grid-cols-3">
+            <Step n="01" title="Find the nearest service" href="/explore" cta="Open the map">
+              <p>Search a barangay or share your location. The map lists the closest health centers, schools and stations, with distances.</p>
+              <Figure value={o ? formatNumber(o.totals.facilities) : '—'} label="facilities you can search" />
+            </Step>
+            <Step n="02" title="Compare areas" href="/statistics" cta="See the statistics">
+              <p>Facilities per 10,000 residents for every region, province, city and barangay.</p>
+              {topRegions.length ? (
+                <div className="mt-5">
+                  <p className="text-xs text-stone-400">Highest regions, per 10,000 residents</p>
+                  <ul className="mt-2 space-y-1.5 text-sm">
+                    {topRegions.map((r) => (
+                      <li key={r.psgcCode} className="flex items-baseline justify-between gap-3">
+                        <span className="truncate text-stone-600">{r.name}</span>
+                        <span className="tabular font-semibold text-ink">{formatNumber(r.facilitiesPer10k, 1)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </Step>
+            <Step n="03" title="Reuse the data" href="/data" cta="Browse open data">
+              <p>Every dataset comes with its source, license and date, so others can check and reuse it.</p>
+              <Figure
+                value={datasets ? formatNumber(published.length) : '—'}
+                label={lastPublished ? `published datasets · latest ${formatDate(lastPublished, false)}` : 'published datasets'}
+              />
+            </Step>
+          </ol>
+        </Reveal>
       </section>
 
       {/* ------------------------------------------------- service explorer */}
-      <section className="relative overflow-hidden bg-sand-100/80 py-24">
-        <div aria-hidden className="absolute inset-0 bg-dots opacity-70 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
-          <SectionHead eyebrow="On the map" title="Pick a service to see what's mapped" />
-          <Reveal className="mt-10">
-            {groups.length ? <ServiceExplorer categories={categories} groups={groups} /> : <div className="h-72 rounded-3xl bg-white/60" />}
+      <section className="border-y border-sand-200 bg-sand-100/70 py-20 lg:py-28">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <Reveal>
+            <SectionHead label="On the map" title="What is mapped, by type of service" text="Choose a type to see how many facilities each category has." />
+          </Reveal>
+          <Reveal delay={80} className="mt-10">
+            {groups.length ? <ServiceExplorer categories={categories} groups={groups} /> : <div className="h-72 rounded-2xl bg-white/70" />}
           </Reveal>
         </div>
-      </section>
-
-      {/* ------------------------------------------------------ how it works */}
-      <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-        <SectionHead eyebrow="How it works" title="From a place to a plan" center />
-        <ol className="relative mt-14 grid gap-12 md:grid-cols-3 md:gap-6">
-          <li aria-hidden className="absolute left-[17%] right-[17%] top-8 hidden border-t-2 border-dashed border-brand-200 md:block" />
-          {[
-            { icon: <MousePointerClick />, title: 'Pick a place', text: 'Search a barangay or tap it on the map.' },
-            { icon: <Radar />, title: "See what's around", text: 'Nearby facilities and how far they are.' },
-            { icon: <ScanSearch />, title: 'Spot the gaps', text: 'Places with no service close by stand out.' },
-          ].map((s, i) => (
-            <Reveal as="li" key={s.title} delay={i * 140} className="relative text-center">
-              <span className="relative mx-auto flex size-16 items-center justify-center rounded-2xl bg-white text-brand-600 shadow-soft ring-1 ring-stone-200/80 [&_svg]:size-7">
-                {s.icon}
-                <span className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-coral-500 text-xs font-bold text-white ring-4 ring-plane">
-                  {i + 1}
-                </span>
-              </span>
-              <h3 className="mt-5 text-lg font-semibold text-ink">{s.title}</h3>
-              <p className="mx-auto mt-1.5 max-w-[15rem] text-sm text-stone-500">{s.text}</p>
-            </Reveal>
-          ))}
-        </ol>
       </section>
 
       {/* -------------------------------------------------------------- gaps */}
       {gaps.length ? (
-        <section className="mx-auto max-w-7xl px-4 pb-24 sm:px-6">
-          <div className="grid items-center gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
-            <div>
-              <SectionHead eyebrow="Where services are missing" title="Some barangays have none inside their borders" />
-              {topGap ? (
-                <Reveal delay={160}>
-                  <div className="mt-8 inline-flex items-center gap-4 rounded-2xl bg-white p-4 pr-6 shadow-soft ring-1 ring-stone-200/80">
-                    <IconTile icon={<TriangleAlert />} accent="coral" size="lg" />
-                    <div>
-                      <p className="font-display text-3xl font-semibold text-ink">
-                        <CountUp value={topGap.value} />
-                      </p>
-                      <p className="text-sm text-stone-500">barangays with no {topGap.label.toLowerCase()} inside</p>
-                    </div>
-                  </div>
-                </Reveal>
+        <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-28">
+          <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
+            <Reveal>
+              <SectionHead
+                label="Where services are missing"
+                title="Some barangays have none inside their borders"
+                text="A barangay counts when no published facility of that type lies inside its boundary."
+              />
+              {topGap && topGap.value > 0 ? (
+                <p className="mt-8 border-l-2 border-coral-500 pl-4">
+                  <span className="tabular block font-display text-4xl font-semibold text-ink">{formatNumber(topGap.value)}</span>
+                  <span className="mt-1 block text-sm text-stone-600">barangays have no {topGap.label.toLowerCase()} inside</span>
+                </p>
               ) : null}
-            </div>
-            <Reveal variant="right" delay={120}>
+            </Reveal>
+            <Reveal delay={80}>
               <ChartFrame
                 title="Barangays without the service"
                 subtitle="No mapped facility of the type within the boundary"
@@ -280,96 +217,45 @@ export function HomeView() {
         </section>
       ) : null}
 
-      {/* --------------------------------------------------------------- CTA */}
-      <section className="px-4 pb-24 sm:px-6">
-        <Reveal variant="zoom">
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-600 via-brand-800 to-brand-950 px-6 py-16 text-center text-white shadow-lift sm:px-12">
-            <TopoLines className="absolute inset-0 h-full w-full text-white/[0.09]" animate={false} centers={[{ x: 1050, y: 120, seed: 2.2 }]} />
-            <div aria-hidden className="absolute -bottom-24 -left-10 size-72 rounded-full bg-ube-400/25 blur-3xl" />
-            <div className="relative">
-              <h2 className="text-3xl font-semibold sm:text-[44px] sm:leading-tight">
-                Plan with the map, <span className="text-gradient">not guesswork.</span>
-              </h2>
-              <p className="mx-auto mt-4 max-w-md text-white/65">LGU teams import data, measure access and print reports in one place.</p>
-              <div className="mt-8 flex flex-wrap justify-center gap-3">
-                <ButtonLink href="/explore" size="lg" className="bg-sun-400 text-brand-950 shadow-lg shadow-sun-600/20 hover:bg-sun-300" icon={<MapIcon className="size-5" />}>
-                  Explore the map
-                </ButtonLink>
-                <ButtonLink href="/login" size="lg" variant="light" icon={<LogIn className="size-5" />}>
-                  LGU sign in
-                </ButtonLink>
-              </div>
-            </div>
+      {/* --------------------------------------------------------- closing */}
+      <section className="bg-brand-900 text-white">
+        <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-20">
+          <div className="max-w-xl">
+            <h2 className="text-3xl font-semibold leading-tight sm:text-4xl">Plan with the map, not guesswork.</h2>
+            <p className="mt-3 text-white/70">LGU teams import data, measure access and print reports in one place.</p>
           </div>
-        </Reveal>
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href="/explore" size="lg" className="bg-sun-400 text-brand-950 hover:bg-sun-300">
+              Explore the map
+            </ButtonLink>
+            <ButtonLink href="/login" size="lg" variant="light">
+              LGU sign in
+            </ButtonLink>
+          </div>
+        </div>
       </section>
     </div>
   );
 }
 
-function BentoTile({ href, icon, accent, title, text, tint }: { href: string; icon: ReactNode; accent: Accent; title: string; text: string; tint: string }) {
+function Step({ n, title, href, cta, children }: { n: string; title: string; href: string; cta: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className={clsx(
-        'group relative flex h-full min-h-[170px] flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br p-7 shadow-soft ring-1 ring-stone-200/80 transition duration-300 hover:-translate-y-1 hover:shadow-lift',
-        tint,
-      )}
-    >
-      <div className="flex items-start justify-between">
-        <IconTile icon={icon} accent={accent} size="lg" solid />
-        <span className="flex size-9 items-center justify-center rounded-full bg-white text-stone-400 ring-1 ring-stone-200 transition group-hover:bg-ink group-hover:text-white">
-          <ArrowRight className="size-4 -rotate-45 transition group-hover:rotate-0" aria-hidden />
-        </span>
-      </div>
-      <div className="mt-6">
-        <h3 className="text-xl font-semibold text-ink">{title}</h3>
-        <p className="mt-1 text-sm text-stone-500">{text}</p>
-      </div>
-    </Link>
+    <li className="flex flex-col bg-white p-6 sm:p-8">
+      <span className="tabular font-display text-sm font-semibold text-brand-600">{n}</span>
+      <h3 className="mt-3 text-xl font-semibold text-ink">{title}</h3>
+      <div className="mt-2 text-[15px] leading-relaxed text-stone-600">{children}</div>
+      <Link href={href} className="-mb-2 mt-auto inline-flex self-start pb-2 pt-8 text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">
+        {cta} →
+      </Link>
+    </li>
   );
 }
 
-/** Radar rings around a resident with services at increasing distance. */
-function NearestIllustration() {
-  // Services sit on the rings (radius in % of the ring box, angle 0° = east, 90° = south).
-  const spots = [
-    { ring: 0.48, angle: 160, label: '350 m', color: 'bg-coral-400' },
-    { ring: 0.74, angle: 75, label: '1.2 km', color: 'bg-leaf-300' },
-    { ring: 1, angle: 122, label: '2.4 km', color: 'bg-ube-300' },
-  ];
+function Figure({ value, label }: { value: string; label: string }) {
   return (
-    <div aria-hidden className="absolute inset-0">
-      <div className="absolute right-[-12%] top-[-30%] aspect-square w-[85%] sm:right-[-4%] sm:w-[62%]">
-        {[1, 0.74, 0.48, 0.24].map((s) => (
-          <span
-            key={s}
-            className="absolute rounded-full border border-dashed border-white/20"
-            style={{ inset: `${((1 - s) / 2) * 100}%` }}
-          />
-        ))}
-        <span className="absolute left-1/2 top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sun-400 ring-4 ring-sun-400/25" />
-        <span className="absolute left-1/2 top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sun-400 animate-ping-slow" />
-        {spots.map((p, i) => {
-          const r = p.ring * 50;
-          const rad = (p.angle * Math.PI) / 180;
-          return (
-            <span
-              key={p.label}
-              className="absolute flex -translate-x-1.5 -translate-y-1/2 items-center gap-2"
-              style={{ left: `${50 + r * Math.cos(rad)}%`, top: `${50 + r * Math.sin(rad)}%` }}
-            >
-              <span className={clsx('size-3 shrink-0 rounded-full ring-[3px] ring-white/80', p.color)} />
-              <span
-                className="animate-float whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/85 ring-1 ring-white/15 backdrop-blur"
-                style={{ animationDelay: `${i * 0.8}s` }}
-              >
-                {p.label}
-              </span>
-            </span>
-          );
-        })}
-      </div>
-    </div>
+    <p className="mt-5">
+      <span className="tabular block font-display text-3xl font-semibold text-ink">{value}</span>
+      <span className="mt-0.5 block text-sm text-stone-500">{label}</span>
+    </p>
   );
 }

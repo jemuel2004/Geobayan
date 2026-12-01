@@ -148,6 +148,56 @@ h3,
   font-variant-numeric: tabular-nums;
 }
 
+@layer base {
+  /* No double-tap zoom on controls: a quick second tap on a phone would zoom the page instead of acting. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+  /* A grid cell may be narrower than its content's longest line: long names and wide tables then wrap, truncate or
+     scroll inside the cell instead of widening the page on phones. A utility such as min-w-fit still overrides this. */
+  :where(.grid) > * {
+    min-width: 0;
+  }
+}
+
+/* iOS Safari zooms into a field whose text is under 16px when it is tapped, and the page stays zoomed. On touch
+   screens every text field shows 16px text; unlayered, so it wins over text-sm and friends. Pinch-zoom still works. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  /* Map buttons and the attribution button, finger-sized. .maplibregl-map in front: MapLibre's stylesheet loads later. */
+  .maplibregl-map .maplibregl-ctrl-group button {
+    width: 40px;
+    height: 40px;
+  }
+  .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+    min-height: 28px;
+    padding-right: 32px;
+    border-radius: 16px;
+  }
+  .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    padding-left: 10px;
+    padding-right: 36px;
+  }
+  .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+}
+
 /* Hold the previous render while refetching (no skeleton flash) */
 .is-refreshing {
   opacity: 0.55;
@@ -180,7 +230,7 @@ h3,
   will-change: opacity, transform;
 }
 [data-reveal="up"] {
-  transform: translateY(28px);
+  transform: translateY(16px);
 }
 [data-reveal="down"] {
   transform: translateY(-20px);

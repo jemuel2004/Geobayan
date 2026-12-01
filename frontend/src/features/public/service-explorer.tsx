@@ -1,10 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
-import { ArrowRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { groupIcon } from '@/components/map/groups';
-import { CountUp } from '@/components/motion/count-up';
 import { ButtonLink } from '@/components/ui/button';
 import { formatNumber } from '@/lib/format';
 import { SERIES } from '@/lib/palette';
@@ -25,7 +22,12 @@ export function ServiceExplorer({ categories, groups }: { categories: Category[]
   if (!active) return null;
   return (
     <div>
-      <div role="tablist" aria-label="Service type" className="flex flex-wrap gap-2">
+      {/* One row that scrolls sideways on phones (eight types would take six rows); wrapped from 640px. */}
+      <div
+        role="tablist"
+        aria-label="Service type"
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+      >
         {groups.map((g) => {
           const on = g.code === active.code;
           return (
@@ -34,48 +36,35 @@ export function ServiceExplorer({ categories, groups }: { categories: Category[]
               type="button"
               role="tab"
               aria-selected={on}
+              aria-controls="service-panel"
               onClick={() => setSelected(g.code)}
               className={clsx(
-                'inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm font-semibold transition-all',
-                on ? 'bg-brand-700 text-white shadow-lg shadow-brand-700/25' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:text-ink hover:ring-stone-300',
+                'inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors',
+                on ? 'bg-ink text-white' : 'bg-white text-stone-600 ring-1 ring-inset ring-sand-200 hover:text-ink hover:ring-sand-300',
               )}
             >
-              <span
-                className={clsx(
-                  'flex size-7 items-center justify-center rounded-full [&_svg]:size-3.5',
-                  on ? 'bg-white/15 text-sun-300' : 'bg-sand-100 text-brand-600',
-                )}
-              >
-                {groupIcon(g.code)}
-              </span>
               {g.name}
-              <span className={clsx('tabular text-xs', on ? 'text-white/60' : 'text-stone-400')}>{formatNumber(totals.get(g.code) ?? 0)}</span>
+              <span className={clsx('tabular text-xs font-medium', on ? 'text-white/60' : 'text-stone-400')}>{formatNumber(totals.get(g.code) ?? 0)}</span>
             </button>
           );
         })}
       </div>
 
       <div
+        id="service-panel"
         key={active.code}
         role="tabpanel"
-        className="mt-6 grid overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-stone-200/80 animate-fade-in lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
+        aria-label={active.name}
+        className="mt-6 grid overflow-hidden rounded-2xl bg-white ring-1 ring-sand-200 animate-fade-in lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]"
       >
-        <div className="relative overflow-hidden bg-gradient-to-br from-brand-50 to-white p-7 sm:p-9">
-          <div aria-hidden className="absolute -bottom-20 -right-20 size-56 rounded-full bg-brand-100/70 blur-2xl" />
-          <div className="relative">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-700 text-white shadow-lg shadow-brand-700/30 [&_svg]:size-7">
-              {groupIcon(active.code)}
-            </span>
-            <h3 className="mt-6 text-2xl font-semibold text-ink">{active.name}</h3>
-            {active.description ? <p className="mt-1 max-w-xs text-sm text-stone-500">{active.description}</p> : null}
-            <p className="mt-6 font-display text-5xl font-semibold text-ink">
-              <CountUp value={totals.get(active.code) ?? 0} duration={700} />
-            </p>
-            <p className="text-sm text-stone-500">facilities mapped</p>
-            <ButtonLink href={`/explore?highlight=${active.code}`} className="mt-7" icon={<ArrowRight className="size-4" />}>
-              See them on the map
-            </ButtonLink>
-          </div>
+        <div className="border-b border-sand-200 p-7 sm:p-9 lg:border-b-0 lg:border-r">
+          <h3 className="text-2xl font-semibold text-ink">{active.name}</h3>
+          {active.description ? <p className="mt-1.5 max-w-sm text-[15px] text-stone-600">{active.description}</p> : null}
+          <p className="tabular mt-8 font-display text-5xl font-semibold text-ink">{formatNumber(totals.get(active.code) ?? 0)}</p>
+          <p className="text-sm text-stone-500">facilities mapped</p>
+          <ButtonLink href={`/explore?highlight=${active.code}`} className="mt-8">
+            See them on the map
+          </ButtonLink>
         </div>
 
         <ul className="flex flex-col justify-center gap-5 p-7 sm:p-9">

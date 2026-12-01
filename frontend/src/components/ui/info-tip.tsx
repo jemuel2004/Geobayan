@@ -9,7 +9,8 @@ export function InfoTip({ children, label = 'More information', className }: { c
       <button
         type="button"
         aria-label={label}
-        className="rounded-full text-stone-400 transition hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-400"
+        // The padding (cancelled by the negative margin) gives the 16px icon a 32px tap area without moving it.
+        className="-m-2 rounded-full p-2 text-stone-400 transition hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-400"
       >
         <Info className="size-4" />
       </button>

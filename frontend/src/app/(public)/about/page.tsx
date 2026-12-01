@@ -1,18 +1,17 @@
-import { Copyright, Map as MapIcon, Radar, Target, TriangleAlert } from 'lucide-react';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { PageHero } from '@/components/layout/page-hero';
 import { Reveal } from '@/components/motion/reveal';
-import { IconTile, type Accent } from '@/components/ui/icon-tile';
 
 export const metadata: Metadata = { title: 'About and methodology' };
 
-function Section({ icon, accent, title, children, className }: { icon: ReactNode; accent: Accent; title: string; children: ReactNode; className?: string }) {
+/** A numbered methodology section: the number orders the reading, no decoration needed. */
+function Section({ n, title, children, className }: { n: string; title: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`h-full rounded-3xl bg-white p-6 shadow-soft ring-1 ring-stone-200/70 sm:p-7 ${className ?? ''}`}>
-      <IconTile icon={icon} accent={accent} size="lg" />
-      <h2 className="mt-5 text-xl font-semibold text-ink">{title}</h2>
-      <div className="mt-2 space-y-2 text-[15px] leading-relaxed text-stone-600">{children}</div>
+    <section className={`h-full rounded-2xl bg-white p-6 shadow-soft ring-1 ring-sand-200 sm:p-8 ${className ?? ''}`}>
+      <p className="tabular font-display text-sm font-semibold text-brand-600">{n}</p>
+      <h2 className="mt-2 text-xl font-semibold text-ink">{title}</h2>
+      <div className="mt-3 space-y-2.5 text-[15px] leading-relaxed text-stone-600">{children}</div>
     </section>
   );
 }
@@ -22,17 +21,13 @@ export default function AboutPage() {
     <div>
       <PageHero
         eyebrow="About GeoBayan"
-        title={
-          <>
-            Where services are, <span className="text-gradient">who can reach them.</span>
-          </>
-        }
+        title="Where services are, and who can reach them."
         description="A GIS decision-support tool that helps LGUs find communities that may be underserved."
       />
 
       <div className="relative z-10 mx-auto -mt-10 grid max-w-6xl gap-5 px-4 pb-24 sm:px-6 md:grid-cols-2">
         <Reveal>
-          <Section icon={<MapIcon />} accent="ocean" title="What the map shows">
+          <Section n="01" title="What the map shows">
             <p>
               Facilities come from published datasets such as OpenStreetMap and LGU inventories. Boundaries follow the PSGC, and
               population comes from PSA census results.
@@ -40,8 +35,8 @@ export default function AboutPage() {
             <p>Area shading compares facilities per 10,000 residents among the areas on screen.</p>
           </Section>
         </Reveal>
-        <Reveal delay={100}>
-          <Section icon={<Radar />} accent="leaf" title="How access is measured">
+        <Reveal delay={80}>
+          <Section n="02" title="How access is measured">
             <p>
               For each barangay we measure the straight-line distance to the nearest operational facility of a type and compare it
               with a service radius.
@@ -53,7 +48,7 @@ export default function AboutPage() {
           </Section>
         </Reveal>
         <Reveal>
-          <Section icon={<Target />} accent="coral" title="Finding underserved areas">
+          <Section n="03" title="Finding underserved areas">
             <p>
               The Underserved Index (0 to 1) combines distance to the nearest facility, supply against a planning threshold, and
               population size.
@@ -61,17 +56,17 @@ export default function AboutPage() {
             <p>Weights and thresholds are set by the LGU and shown with every result. Barangays are grouped into high, moderate and low need.</p>
           </Section>
         </Reveal>
-        <Reveal delay={100}>
-          <Section icon={<TriangleAlert />} accent="sun" title="Limitations">
-            <ul className="space-y-1.5">
+        <Reveal delay={80}>
+          <Section n="04" title="Limitations">
+            <ul className="space-y-2">
               {[
                 'Straight-line distance understates travel along roads, rivers and hills.',
                 'Each barangay is represented by a single point.',
                 'Open data may be incomplete; "verified" facilities were confirmed by the LGU.',
                 'Planning thresholds are defaults: check them against current national standards.',
               ].map((t) => (
-                <li key={t} className="flex gap-2.5">
-                  <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-sun-500" />
+                <li key={t} className="flex gap-3">
+                  <span aria-hidden className="mt-[0.6rem] h-px w-3 shrink-0 bg-stone-400" />
                   {t}
                 </li>
               ))}
@@ -79,7 +74,7 @@ export default function AboutPage() {
           </Section>
         </Reveal>
         <Reveal className="md:col-span-2">
-          <Section icon={<Copyright />} accent="ube" title="Attribution">
+          <Section n="05" title="Attribution">
             <p>
               Map data © OpenStreetMap contributors, under the Open Database License (ODbL). Other sources and their licenses are
               listed on the Open data page.

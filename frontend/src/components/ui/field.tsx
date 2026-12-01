@@ -51,8 +51,9 @@ export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 
 export function Checkbox({ label, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode }) {
   return (
-    <label className={clsx('inline-flex cursor-pointer items-center gap-2 text-sm text-stone-700', className)}>
-      <input type="checkbox" className="size-4 rounded border-stone-300 accent-brand-600" {...rest} />
+    // The label is the tap target: at least 32px tall (40px on touch screens).
+    <label className={clsx('inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm text-stone-700 pointer-coarse:min-h-10', className)}>
+      <input type="checkbox" className="size-4 shrink-0 rounded border-stone-300 accent-brand-600 pointer-coarse:size-5" {...rest} />
       {label}
     </label>
   );

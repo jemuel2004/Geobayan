@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatCompact, formatNumber } from '@/lib/format';
 import { INK, SERIES } from '@/lib/palette';
@@ -34,8 +35,32 @@ export function BarListChart({
 }) {
   const height = data.length * ROW + AXIS_BAND;
   const labels = showValues ?? data.length <= 14;
+  // On a narrow screen the label column gives way to the bars (at most 42% of the chart), and every label stays on one
+  // line, shortened with "…" when needed: wrapped labels would run into the next row. The full name is in the tooltip
+  // (and in the table view).
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const labelW = width ? Math.min(labelWidth, Math.max(96, Math.round(width * 0.42))) : labelWidth;
+  const maxChars = Math.max(8, Math.floor((labelW - 8) / 6.8));
+  const tick = ({ x, y, payload }: { x?: number | string; y?: number | string; payload?: { value?: unknown } }) => {
+    const full = String(payload?.value ?? '');
+    const short = full.length > maxChars ? `${full.slice(0, maxChars - 1).trimEnd()}…` : full;
+    return (
+      <text x={x} y={y} dy={4} textAnchor="end" fill={INK.secondary} fontSize={12}>
+        <title>{full}</title>
+        {short}
+      </text>
+    );
+  };
   return (
-    <div style={{ height }} className="w-full">
+    <div ref={box} style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: labels ? 56 : 16, bottom: 0, left: 0 }} barCategoryGap={8}>
           <CartesianGrid horizontal={false} stroke={INK.grid} strokeWidth={1} />
@@ -50,8 +75,8 @@ export function BarListChart({
           <YAxis
             type="category"
             dataKey="label"
-            width={labelWidth}
-            tick={{ fill: INK.secondary, fontSize: 12 }}
+            width={labelW}
+            tick={tick}
             axisLine={false}
             tickLine={false}
             interval={0}
