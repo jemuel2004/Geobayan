@@ -14,7 +14,6 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/feedback';
 import { Field } from '@/components/ui/field';
-import { IconTile } from '@/components/ui/icon-tile';
 import { InfoTip } from '@/components/ui/info-tip';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatTile } from '@/components/ui/stat-tile';
@@ -99,7 +98,6 @@ export function GapsView() {
           </span>
         }
         icon={<Target />}
-        accent="coral"
         actions={
           <>
             <Button variant={showControls ? 'primary' : 'secondary'} icon={<SlidersHorizontal className="size-4" />} onClick={() => setShowControls((s) => !s)}>
@@ -120,7 +118,6 @@ export function GapsView() {
           <CardHeader
             title="Categories and weights"
             subtitle="This view only · defaults live in Settings"
-            icon={<IconTile icon={<SlidersHorizontal />} accent="coral" size="sm" />}
             actions={
               <Button size="sm" disabled={!dirty || !selectedCats.length} onClick={() => setApplied({ cats: selectedCats, weights })}>
                 Apply
@@ -158,7 +155,7 @@ export function GapsView() {
 
       {g ? (
         <div className={isValidating ? 'is-refreshing space-y-5' : 'space-y-5'}>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatTile label="High need" value={g.summary.counts.high} sub={`${formatNumber(g.summary.population.high)} people`} icon={<AlertTriangle />} accent="coral" />
             <StatTile label="Moderate need" value={g.summary.counts.moderate} sub={`${formatNumber(g.summary.population.moderate)} people`} icon={<CircleDot />} accent="sun" />
             <StatTile label="Low need" value={g.summary.counts.low} sub={`${formatNumber(g.summary.population.low)} people`} icon={<CircleCheck />} accent="leaf" />

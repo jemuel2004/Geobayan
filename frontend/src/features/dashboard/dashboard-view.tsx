@@ -1,39 +1,22 @@
 'use client';
 
 import clsx from 'clsx';
-import {
-  Activity,
-  ChevronRight,
-  Database,
-  FileUp,
-  Gauge,
-  History,
-  MapPinned,
-  MapPinOff,
-  Map as MapIcon,
-  ShieldQuestion,
-  Tag,
-  Target,
-  Users,
-} from 'lucide-react';
+import { ChevronRight, Database, FileUp, Target } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
 import { AreaPicker } from '@/components/area-picker';
 import { BarListChart } from '@/components/charts/bar-list-chart';
 import { ChartFrame } from '@/components/charts/chart-frame';
-import { TopoLines } from '@/components/decor/topo-lines';
-import { FacilityStatusBadge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/feedback';
-import { IconTile } from '@/components/ui/icon-tile';
 import { InfoTip } from '@/components/ui/info-tip';
-import { StatTile } from '@/components/ui/stat-tile';
 import { qs, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatCompact, formatDate, formatNumber, formatPercent } from '@/lib/format';
-import type { Overview } from '@/lib/types';
+import { formatCompact, formatDate, formatNumber, formatPercent, STATUS_LABEL } from '@/lib/format';
+import { NO_DATA, STATUS } from '@/lib/palette';
+import type { FacilityStatus, Overview } from '@/lib/types';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -47,6 +30,29 @@ const JOB_TONE: Record<string, string> = {
   queued: 'bg-sand-100 text-stone-600',
 };
 
+/** Status colors come from the reserved status palette (never reused for data series). */
+const STATUS_COLOR: Record<FacilityStatus, string> = {
+  operational: STATUS.good,
+  under_construction: STATUS.warning,
+  non_operational: STATUS.critical,
+  unknown: NO_DATA,
+};
+
+/** Charts show the leading bars; the table view lists every row. */
+const TOP = 8;
+
+/** A share as a whole percent, without rounding a few records to "0%" or nearly all of them to "100%". */
+function share(count: number, total: number): string {
+  const x = count / Math.max(1, total);
+  if (x > 0 && x < 0.01) return '<1%';
+  if (x > 0.99 && x < 1) return '>99%';
+  return formatPercent(x, 0);
+}
+
+/**
+ * Admin home, ordered by what a planner does first: the key figures, then the work queue (records to fix, facility
+ * status, latest imports), then the two analysis charts. Every number links to or explains its source.
+ */
 export function DashboardView() {
   const { user } = useAuth();
   const [area, setArea] = useState('');
@@ -64,35 +70,31 @@ export function DashboardView() {
   const t = o?.totals;
   const empty = o && t?.facilities === 0 && t.barangays === 0;
   const firstName = user?.fullName.split(/\s+/)[0] ?? '';
+  const statusTotal = (o?.byStatus ?? []).reduce((s, x) => s + x.count, 0);
 
   return (
-    <div className="space-y-6">
-      {/* welcome banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-800 to-brand-950 p-6 text-white shadow-lift sm:p-8 animate-fade-in">
-        <TopoLines className="absolute inset-0 h-full w-full text-white/[0.07]" animate={false} centers={[{ x: 1000, y: 300, seed: 3.2 }]} rings={10} />
-        <div aria-hidden className="absolute -right-10 -top-24 size-72 rounded-full bg-ube-400/25 blur-3xl" />
-        <div aria-hidden className="absolute -bottom-28 left-1/3 size-64 rounded-full bg-sun-400/10 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <p className="text-sm font-medium text-sun-300">{greeting()},</p>
-            <h1 className="mt-1 text-3xl font-semibold sm:text-[34px]">{firstName}</h1>
-            <p className="mt-1.5 text-sm text-white/65">Your community infrastructure at a glance.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <ButtonLink href="/admin/datasets" variant="light" icon={<FileUp className="size-4" />}>
-              Import data
-            </ButtonLink>
-            <ButtonLink href="/admin/gaps" className="bg-sun-400 text-brand-950 hover:bg-sun-300" icon={<Target className="size-4" />}>
-              Find gaps
-            </ButtonLink>
-          </div>
+    <div className="space-y-6 sm:space-y-8">
+      {/* ------------------------------------------------------------ header */}
+      <header className="flex flex-col gap-5 animate-fade-in lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-brand-700">{greeting()}</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-[34px]">{firstName || 'Welcome back'}</h1>
+          <p className="mt-1.5 text-[15px] text-stone-600">Your community infrastructure at a glance.</p>
         </div>
-      </section>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink href="/admin/datasets" variant="secondary" icon={<FileUp className="size-4" />}>
+            Import data
+          </ButtonLink>
+          <ButtonLink href="/admin/gaps" icon={<Target className="size-4" />}>
+            Find gaps
+          </ButtonLink>
+        </div>
+      </header>
 
-      {/* area filter */}
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-sm font-semibold text-stone-500">Showing</span>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-sand-200 bg-white p-3">
+        <span className="pl-1 text-sm font-semibold text-stone-600">Showing</span>
         <AreaPicker value={area} onChange={setArea} nationalLabel="Whole database" />
+        {isValidating && o ? <span className="text-sm text-stone-400">Updating…</span> : null}
       </div>
 
       {error ? <Alert tone="danger">{error.message}</Alert> : null}
@@ -114,45 +116,121 @@ export function DashboardView() {
       ) : null}
 
       {o && t ? (
-        <div className={clsx('space-y-6', isValidating && 'is-refreshing')}>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatTile
-              label="Facilities"
-              value={t.facilities}
-              format={formatCompact}
-              sub={`${formatPercent(t.facilities ? t.verified / t.facilities : null, 0)} field-verified`}
-              icon={<MapPinned />}
-              accent="coral"
-            />
-            <StatTile
-              label="Barangays"
-              value={t.barangays}
-              format={formatCompact}
-              sub={`${formatNumber(t.municipalities)} cities / municipalities`}
-              icon={<MapIcon />}
-              accent="ocean"
-            />
-            <StatTile
-              label="Population"
-              value={t.population}
-              format={formatCompact}
-              sub={t.censusYear ? `Census ${t.censusYear}` : 'No census loaded'}
-              icon={<Users />}
-              accent="sun"
-            />
-            <StatTile
-              label="Datasets"
-              value={o.datasets?.total}
-              sub={`${formatNumber(o.datasets?.published)} published`}
-              icon={<Database />}
-              accent="ube"
-            />
+        <div className={clsx('space-y-6 sm:space-y-8', isValidating && 'is-refreshing')}>
+          {/* -------------------------------------------------- key figures */}
+          <section aria-label="Key figures" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <Kpi label="Facilities" value={formatCompact(t.facilities)} note={`${formatPercent(t.facilities ? t.verified / t.facilities : null, 0)} field-verified`} />
+            <Kpi label="Barangays" value={formatCompact(t.barangays)} note={`${formatNumber(t.municipalities)} cities and municipalities`} />
+            <Kpi label="Population" value={formatCompact(t.population)} note={t.censusYear ? `${t.censusYear} census` : 'No census loaded'} />
+            <Kpi label="Datasets" value={formatNumber(o.datasets?.total)} note={`${formatNumber(o.datasets?.published)} published`} />
           </section>
 
-          <div className="grid items-start gap-5 xl:grid-cols-2">
+          {/* --------------------------------------------------- work queue */}
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card className="h-full">
+              <CardHeader title="Needs attention" subtitle="Records to check or complete" />
+              <CardBody className="space-y-1">
+                {[
+                  { label: 'Not in a barangay', value: t.unassigned, href: '/admin/facilities?unassigned=true' },
+                  { label: 'Without a name', value: t.unnamed, href: '/admin/facilities' },
+                  { label: 'Not verified in the field', value: t.facilities - t.verified, href: '/admin/facilities?verified=false' },
+                ].map((q) => (
+                  <QuickRow key={q.label} href={q.href} label={q.label} value={q.value} />
+                ))}
+              </CardBody>
+            </Card>
+
+            <Card className="h-full">
+              <CardHeader title="Operational status" subtitle={`${formatNumber(statusTotal)} facilities`} />
+              <CardBody>
+                {o.byStatus.length ? (
+                  <>
+                    <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-sand-100" role="img" aria-label="Share of facilities by operational status">
+                      {o.byStatus.map((s) => (
+                        <span
+                          key={s.status}
+                          className="h-full min-w-[3px]"
+                          style={{ width: `${(s.count / Math.max(1, statusTotal)) * 100}%`, background: STATUS_COLOR[s.status] }}
+                        />
+                      ))}
+                    </div>
+                    <ul className="mt-4 space-y-2.5">
+                      {o.byStatus.map((s) => (
+                        <li key={s.status} className="flex items-center gap-3 text-[15px]">
+                          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLOR[s.status] }} />
+                          <span className="min-w-0 flex-1 text-stone-700">{STATUS_LABEL[s.status] ?? s.status}</span>
+                          <span className="tabular font-semibold text-ink">{formatNumber(s.count)}</span>
+                          <span className="tabular w-12 text-right text-sm text-stone-500">{share(s.count, statusTotal)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="text-sm text-stone-500">No facilities yet.</p>
+                )}
+              </CardBody>
+            </Card>
+
+            <Card className="h-full">
+              <CardHeader
+                title="Recent imports"
+                subtitle="Latest data loaded"
+                actions={
+                  <Link href="/admin/datasets" className="-my-2 inline-block py-2 text-sm font-semibold text-brand-700 hover:underline">
+                    View all
+                  </Link>
+                }
+              />
+              <CardBody className="space-y-0.5">
+                {o.recentImports?.length ? (
+                  o.recentImports.slice(0, 5).map((j) => (
+                    <Link key={j.id} href={`/admin/datasets/${j.datasetId}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-sand-50">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold text-ink">{j.datasetName}</span>
+                        <span className="block truncate text-[13px] text-stone-500">
+                          {formatNumber(j.insertedRows)} new · {formatDate(j.createdAt, false)}
+                        </span>
+                      </span>
+                      <span className={clsx('shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize', JOB_TONE[j.status] ?? JOB_TONE.queued)}>{j.status}</span>
+                    </Link>
+                  ))
+                ) : (
+                  <p className="text-sm text-stone-500">No imports yet.</p>
+                )}
+              </CardBody>
+            </Card>
+          </div>
+
+          {/* ------------------------------------------------------ analysis */}
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            <ChartFrame
+              title={
+                <span className="inline-flex items-center gap-2">
+                  Barangays without the service
+                  <InfoTip label="About this chart">
+                    Essential categories (see Settings) with no facility inside the barangay boundary. A neighbor&apos;s facility may still
+                    serve them: check Accessibility.
+                  </InfoTip>
+                </span>
+              }
+              subtitle={without.length > TOP ? `Top ${TOP} of ${without.length} · the table lists all` : undefined}
+              table={
+                <DataTable
+                  rows={without}
+                  rowKey={(r) => r.label}
+                  columns={[
+                    { key: 'label', header: 'Category' },
+                    { key: 'value', header: 'Barangays without', align: 'right', render: (r) => formatNumber(r.value) },
+                    { key: 'share', header: 'Share', align: 'right', render: (r) => formatPercent(t.barangays ? r.value / t.barangays : null) },
+                  ]}
+                />
+              }
+            >
+              <BarListChart data={without.slice(0, TOP)} valueLabel="Barangays without" labelWidth={200} />
+            </ChartFrame>
             <ChartFrame
               title="Facilities by category"
-              subtitle={o.area ? o.area.name : undefined}
+              subtitle={byCategory.length > TOP ? `Top ${TOP} of ${byCategory.length} · the table lists all` : o.area ? o.area.name : undefined}
               table={
                 <DataTable
                   rows={byCategory}
@@ -164,110 +242,33 @@ export function DashboardView() {
                 />
               }
             >
-              <BarListChart data={byCategory} valueLabel="Facilities" labelWidth={200} />
+              <BarListChart data={byCategory.slice(0, TOP)} valueLabel="Facilities" labelWidth={200} />
             </ChartFrame>
-            <div className="space-y-5">
-              <ChartFrame
-                title={
-                  <span className="inline-flex items-center gap-1.5">
-                    Barangays without the service
-                    <InfoTip label="About this chart">
-                      Essential categories (see Settings) with no facility inside the barangay boundary. A neighbor&apos;s facility may still
-                      serve them: check Accessibility.
-                    </InfoTip>
-                  </span>
-                }
-                table={
-                  <DataTable
-                    rows={without}
-                    rowKey={(r) => r.label}
-                    columns={[
-                      { key: 'label', header: 'Category' },
-                      { key: 'value', header: 'Barangays without', align: 'right', render: (r) => formatNumber(r.value) },
-                      { key: 'share', header: 'Share', align: 'right', render: (r) => formatPercent(t.barangays ? r.value / t.barangays : null) },
-                    ]}
-                  />
-                }
-              >
-                <BarListChart data={without} valueLabel="Barangays without" labelWidth={200} />
-              </ChartFrame>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Card>
-                  <CardHeader title="Needs attention" icon={<IconTile icon={<Gauge />} accent="coral" size="sm" />} />
-                  <CardBody className="space-y-1">
-                    {[
-                      { label: 'Not in a barangay', value: t.unassigned, href: '/admin/facilities?unassigned=true', icon: <MapPinOff /> },
-                      { label: 'Without a name', value: t.unnamed, href: '/admin/facilities', icon: <Tag /> },
-                      { label: 'Not verified', value: t.facilities - t.verified, href: '/admin/facilities?verified=false', icon: <ShieldQuestion /> },
-                    ].map((q) => (
-                      <QuickRow key={q.label} href={q.href} icon={q.icon} label={q.label} value={formatNumber(q.value)} />
-                    ))}
-                  </CardBody>
-                </Card>
-                <Card>
-                  <CardHeader title="Operational status" icon={<IconTile icon={<Activity />} accent="leaf" size="sm" />} />
-                  <CardBody className="space-y-2.5">
-                    {o.byStatus.length ? (
-                      o.byStatus.map((s) => (
-                        <div key={s.status} className="flex items-center justify-between gap-3">
-                          <FacilityStatusBadge status={s.status} />
-                          <span className="tabular text-sm font-semibold text-ink">{formatNumber(s.count)}</span>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-sm text-stone-500">No facilities yet.</p>
-                    )}
-                  </CardBody>
-                </Card>
-              </div>
-            </div>
           </div>
-
-          <Card>
-            <CardHeader
-              title="Recent imports"
-              icon={<IconTile icon={<History />} accent="ube" size="sm" />}
-              actions={
-                <Link href="/admin/datasets" className="-my-2 inline-block py-2 text-xs font-semibold text-brand-700 hover:underline">
-                  View all
-                </Link>
-              }
-            />
-            <CardBody>
-              {o.recentImports?.length ? (
-                <div className="grid gap-1 md:grid-cols-2">
-                  {o.recentImports.slice(0, 6).map((j) => (
-                    <Link key={j.id} href={`/admin/datasets/${j.datasetId}`} className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-sand-50">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-ink">{j.datasetName}</span>
-                        <span className="block truncate text-xs text-stone-500">
-                          {formatNumber(j.insertedRows)} new · {formatDate(j.createdAt, false)}
-                        </span>
-                      </span>
-                      <span className={clsx('rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize', JOB_TONE[j.status] ?? JOB_TONE.queued)}>{j.status}</span>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-stone-500">No imports yet.</p>
-              )}
-            </CardBody>
-          </Card>
         </div>
       ) : null}
     </div>
   );
 }
 
-function QuickRow({ href, icon, label, value }: { href: string; icon: ReactNode; label: string; value: string }) {
+/** One key figure: label, value and a line of context. Plain type, no decoration. */
+function Kpi({ label, value, note }: { label: string; value: ReactNode; note: ReactNode }) {
   return (
-    <Link href={href} className="group flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-sand-50">
-      <span className="text-stone-400 [&_svg]:size-4" aria-hidden>
-        {icon}
-      </span>
-      <span className="flex-1 text-sm text-stone-700">{label}</span>
-      <span className="tabular text-sm font-semibold text-ink">{value}</span>
+    <div className="rounded-2xl border border-sand-200 bg-white p-4 sm:p-5">
+      <p className="text-sm text-stone-600">{label}</p>
+      <p className="tabular mt-1.5 font-display text-[28px] font-semibold leading-none text-ink sm:text-[32px]">{value}</p>
+      <p className="mt-2 text-[13px] leading-snug text-stone-500">{note}</p>
+    </div>
+  );
+}
+
+/** A count that needs follow-up, linking straight to the filtered list. Non-zero counts get a coral marker. */
+function QuickRow({ href, label, value }: { href: string; label: string; value: number }) {
+  return (
+    <Link href={href} className="group -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 transition hover:bg-sand-50">
+      <span aria-hidden className={clsx('size-2 shrink-0 rounded-full', value > 0 ? 'bg-coral-500' : 'bg-leaf-500')} />
+      <span className="flex-1 text-[15px] text-stone-700">{label}</span>
+      <span className="tabular text-[15px] font-semibold text-ink">{formatNumber(value)}</span>
       <ChevronRight className="size-4 text-stone-300 transition group-hover:translate-x-0.5 group-hover:text-stone-500" aria-hidden />
     </Link>
   );

@@ -40,7 +40,6 @@ export function AuditView() {
         title="Audit log"
         description="Sign-ins, imports, publishing and edits."
         icon={<History />}
-        accent="sand"
         actions={
           <div className="relative w-72 max-w-full">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" aria-hidden />

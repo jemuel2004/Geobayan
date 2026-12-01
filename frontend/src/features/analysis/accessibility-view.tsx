@@ -63,7 +63,6 @@ export function AccessibilityView() {
         title="Accessibility"
         description="Distance to the nearest facility, and who lives within reach."
         icon={<Radar />}
-        accent="leaf"
         actions={c ? <SaveReportButton body={{ type: 'accessibility', area: areaCode, category, radius: c.radiusM }} /> : null}
       />
       <Card className="mb-5 p-4">
@@ -93,21 +92,19 @@ export function AccessibilityView() {
 
       {c ? (
         <div className={isValidating ? 'is-refreshing space-y-5' : 'space-y-5'}>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatTile
               label={`People within ${formatDistance(c.radiusM)}`}
               value={c.summary.populationCoverage}
               format={(n) => formatPercent(n)}
               sub={`${formatNumber(c.summary.populationCovered)} of ${formatNumber(c.summary.population)}`}
               icon={<Users />}
-              accent="leaf"
             />
             <StatTile
               label="Barangays covered"
               value={c.summary.barangaysCovered}
               sub={`of ${formatNumber(c.summary.barangays)} · ${formatPercent(c.summary.barangayCoverage, 0)}`}
               icon={<MapIcon />}
-              accent="ocean"
             />
             <StatTile label="Average distance" value={c.summary.meanDistanceM} format={formatDistance} sub="Population-weighted" icon={<Route />} accent="sun" />
             <StatTile
@@ -116,7 +113,6 @@ export function AccessibilityView() {
               format={formatDistance}
               sub={`${formatNumber(c.summary.barangaysWithoutFacilityInside)} have none inside`}
               icon={<MapPinOff />}
-              accent="coral"
             />
           </section>
 

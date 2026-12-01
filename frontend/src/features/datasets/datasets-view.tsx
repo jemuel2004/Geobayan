@@ -46,7 +46,6 @@ export function DatasetsView() {
           </span>
         }
         icon={<Database />}
-        accent="ube"
         actions={
           canImport ? (
             <Button icon={<Upload className="size-4" />} onClick={() => setImporting({ kind: null })}>

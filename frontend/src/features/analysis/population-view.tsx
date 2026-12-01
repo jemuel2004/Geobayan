@@ -92,7 +92,6 @@ export function PopulationView() {
           </span>
         }
         icon={<Users />}
-        accent="sun"
       />
       <Card className="mb-5 p-3.5">
         <AreaPicker value={areaCode} onChange={setAreaCode} nationalLabel="All regions" />
@@ -102,7 +101,7 @@ export function PopulationView() {
       {isLoading && !data ? <LoadingBlock /> : null}
       {data ? (
         <div className={isValidating ? 'is-refreshing space-y-5' : 'space-y-5'}>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatTile
               label="Population"
               value={data.summary.population}

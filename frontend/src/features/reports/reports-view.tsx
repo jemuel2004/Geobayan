@@ -1,6 +1,6 @@
 'use client';
 
-import { Archive, Download, FilePlus2, FileText, Trash2 } from 'lucide-react';
+import { Download, FileText, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -13,7 +13,6 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/field';
-import { IconTile } from '@/components/ui/icon-tile';
 import { InfoTip } from '@/components/ui/info-tip';
 import { PageHeader } from '@/components/ui/page-header';
 import { useToast } from '@/components/ui/toast';
@@ -73,11 +72,10 @@ export function ReportsView() {
           </span>
         }
         icon={<FileText />}
-        accent="ube"
       />
       <div className="grid items-start gap-5 xl:grid-cols-[400px_1fr]">
         <Card>
-          <CardHeader title="New report" icon={<IconTile icon={<FilePlus2 />} accent="ube" size="sm" />} />
+          <CardHeader title="New report" />
           <CardBody>
             <form onSubmit={generate} className="space-y-3">
               {formError ? <Alert tone="danger">{formError}</Alert> : null}
@@ -116,7 +114,7 @@ export function ReportsView() {
         </Card>
 
         <Card className="overflow-hidden">
-          <CardHeader title="Saved reports" icon={<IconTile icon={<Archive />} accent="sand" size="sm" />} />
+          <CardHeader title="Saved reports" />
           {error ? <Alert tone="danger" className="m-4">{error.message}</Alert> : null}
           {isLoading && !data ? (
             <LoadingBlock />

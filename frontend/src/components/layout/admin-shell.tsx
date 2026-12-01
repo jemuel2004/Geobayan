@@ -28,9 +28,7 @@ import {
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { TopoLines } from '@/components/decor/topo-lines';
 import { LoadingBlock } from '@/components/ui/feedback';
-import type { Accent } from '@/components/ui/icon-tile';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { useAuth } from '@/lib/auth';
 import type { Role } from '@/lib/types';
@@ -40,7 +38,6 @@ interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  accent: Accent;
   role?: Role;
 }
 
@@ -48,55 +45,39 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
   {
     title: 'Overview',
     items: [
-      { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, accent: 'ocean' },
-      { href: '/admin/map', label: 'GIS map', icon: MapIcon, accent: 'leaf' },
+      { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/admin/map', label: 'GIS map', icon: MapIcon },
     ],
   },
   {
     title: 'Data',
     items: [
-      { href: '/admin/datasets', label: 'Datasets', icon: Database, accent: 'ube' },
-      { href: '/admin/facilities', label: 'Facilities', icon: MapPin, accent: 'coral' },
+      { href: '/admin/datasets', label: 'Datasets', icon: Database },
+      { href: '/admin/facilities', label: 'Facilities', icon: MapPin },
     ],
   },
   {
     title: 'Analysis',
     items: [
-      { href: '/admin/infrastructure', label: 'Infrastructure', icon: Building2, accent: 'ocean' },
-      { href: '/admin/accessibility', label: 'Accessibility', icon: Radar, accent: 'leaf' },
-      { href: '/admin/gaps', label: 'Gap analysis', icon: Target, accent: 'coral' },
-      { href: '/admin/population', label: 'Population', icon: Users, accent: 'sun' },
-      { href: '/admin/reports', label: 'Reports', icon: FileText, accent: 'ube' },
+      { href: '/admin/infrastructure', label: 'Infrastructure', icon: Building2 },
+      { href: '/admin/accessibility', label: 'Accessibility', icon: Radar },
+      { href: '/admin/gaps', label: 'Gap analysis', icon: Target },
+      { href: '/admin/population', label: 'Population', icon: Users },
+      { href: '/admin/reports', label: 'Reports', icon: FileText },
     ],
   },
   {
     title: 'Admin',
     items: [
-      { href: '/admin/users', label: 'Users', icon: UserCog, accent: 'ocean', role: 'admin' },
-      { href: '/admin/settings', label: 'Settings', icon: Settings, accent: 'sand' },
-      { href: '/admin/audit', label: 'Audit log', icon: History, accent: 'sand', role: 'admin' },
+      { href: '/admin/users', label: 'Users', icon: UserCog, role: 'admin' },
+      { href: '/admin/settings', label: 'Settings', icon: Settings },
+      { href: '/admin/audit', label: 'Audit log', icon: History, role: 'admin' },
     ],
   },
 ];
 
-/** Icon color for idle items (each section of the app keeps its own hue). */
-const IDLE_ICON: Record<Accent, string> = {
-  ocean: 'text-brand-300',
-  coral: 'text-coral-300',
-  sun: 'text-sun-300',
-  leaf: 'text-leaf-300',
-  ube: 'text-ube-300',
-  sand: 'text-stone-300',
-};
-
-const ACTIVE_TILE: Record<Accent, string> = {
-  ocean: 'from-brand-300 to-brand-500 text-white shadow-brand-400/30',
-  coral: 'from-coral-300 to-coral-500 text-white shadow-coral-500/30',
-  sun: 'from-sun-200 to-sun-400 text-brand-950 shadow-sun-400/30',
-  leaf: 'from-leaf-300 to-leaf-500 text-white shadow-leaf-500/30',
-  ube: 'from-ube-300 to-ube-500 text-white shadow-ube-500/30',
-  sand: 'from-stone-300 to-stone-500 text-white shadow-stone-500/30',
-};
+/** Every sidebar row: 40px tall, plain icon and label (the current page gets a sun-colored marker). */
+const ROW = 'group relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Administrator', planner: 'Planner', viewer: 'Viewer' };
 const COLLAPSE_KEY = 'gb.sidebar';
@@ -177,21 +158,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {/* ------------------------------------------------------------ sidebar */}
       <aside
         className={clsx(
-          'no-print fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden bg-gradient-to-b from-brand-900 via-brand-950 to-[#041619] text-white transition-[width,transform,visibility] duration-300 lg:translate-x-0',
+          'no-print fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden bg-brand-950 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white transition-[width,transform,visibility] duration-300 lg:translate-x-0',
           collapsed && 'lg:w-20',
           // Closed on a phone or tablet, the drawer is also invisible: its links are then out of the tab order and
           // hidden from screen readers instead of being focusable off screen.
           open ? 'visible translate-x-0 shadow-2xl' : '-translate-x-full max-lg:invisible',
         )}
       >
-        <TopoLines
-          className="absolute inset-x-0 bottom-0 h-1/2 w-full text-white/[0.05]"
-          animate={false}
-          centers={[{ x: 300, y: 700, seed: 2.4 }]}
-          rings={8}
-        />
-        <div aria-hidden className="absolute -left-20 -top-20 size-56 rounded-full bg-brand-400/20 blur-3xl" />
-
         <div className={clsx('relative flex h-16 shrink-0 items-center justify-between px-5', collapsed && 'lg:justify-center lg:px-0')}>
           <Link href="/admin" aria-label="Dashboard" className={clsx(collapsed && 'lg:hidden')}>
             <Logo light />
@@ -199,7 +172,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <Link href="/admin" aria-label="Dashboard" className={clsx('hidden', collapsed && 'lg:block')}>
             <BrandMark className="size-9" framed />
           </Link>
-          <button type="button" className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
+          <button type="button" className="-mr-2 grid size-10 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
             <X className="size-5" />
           </button>
         </div>
@@ -210,11 +183,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
             if (!items.length) return null;
             return (
               <div key={section.title}>
-                <p className={clsx('px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/35', collapsed && 'lg:hidden')}>
+                <p className={clsx('px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45', collapsed && 'lg:hidden')}>
                   {section.title}
                 </p>
                 <div aria-hidden className={clsx('mx-auto mb-2 hidden h-px w-8 bg-white/10', collapsed && 'lg:block')} />
-                <ul className="space-y-1">
+                <ul className="space-y-0.5">
                   {items.map((item) => {
                     const active = isActive(item.href);
                     const Icon = item.icon;
@@ -225,22 +198,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
                           title={collapsed ? item.label : undefined}
                           aria-current={active ? 'page' : undefined}
                           className={clsx(
-                            'group relative flex items-center gap-3 rounded-xl px-2 py-1.5 text-sm transition-colors',
+                            ROW,
                             collapsed && 'lg:justify-center lg:px-0',
-                            active ? 'bg-white/[0.11] font-semibold text-white' : 'text-white/65 hover:bg-white/[0.06] hover:text-white',
+                            active ? 'bg-white/10 font-semibold text-white' : 'text-white/70 hover:bg-white/[0.06] hover:text-white',
                           )}
                         >
-                          {active ? (
-                            <span aria-hidden className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-sun-300 to-coral-500" />
-                          ) : null}
-                          <span
-                            className={clsx(
-                              'flex size-8 shrink-0 items-center justify-center rounded-lg transition',
-                              active ? clsx('bg-gradient-to-br shadow-md', ACTIVE_TILE[item.accent]) : clsx('bg-white/[0.06]', IDLE_ICON[item.accent]),
-                            )}
-                          >
-                            <Icon className="size-4" aria-hidden />
-                          </span>
+                          {active ? <span aria-hidden className="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-sun-300" /> : null}
+                          <Icon className={clsx('size-[18px] shrink-0', active ? 'text-sun-300' : 'text-white/55 group-hover:text-white/80')} aria-hidden />
                           <span className={clsx('truncate', collapsed && 'lg:sr-only')}>{item.label}</span>
                         </Link>
                       </li>
@@ -256,29 +220,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <Link
             href="/"
             title={collapsed ? 'Public portal' : undefined}
-            className={clsx(
-              'flex items-center gap-3 rounded-xl px-2 py-1.5 text-sm text-white/65 transition hover:bg-white/[0.06] hover:text-white',
-              collapsed && 'lg:justify-center lg:px-0',
-            )}
+            className={clsx(ROW, 'text-white/70 hover:bg-white/[0.06] hover:text-white', collapsed && 'lg:justify-center lg:px-0')}
           >
-            <span className="flex size-8 items-center justify-center rounded-lg bg-white/[0.06] text-sun-300">
-              <Globe className="size-4" aria-hidden />
-            </span>
+            <Globe className="size-[18px] shrink-0 text-white/55 group-hover:text-white/80" aria-hidden />
             <span className={clsx(collapsed && 'lg:sr-only')}>Public portal</span>
           </Link>
           <button
             type="button"
             onClick={toggleCollapsed}
-            className={clsx(
-              'mt-1 hidden w-full items-center gap-3 rounded-xl px-2 py-1.5 text-sm text-white/50 transition hover:bg-white/[0.06] hover:text-white lg:flex',
-              collapsed && 'lg:justify-center lg:px-0',
-            )}
+            className={clsx(ROW, 'mt-0.5 hidden w-full text-white/55 hover:bg-white/[0.06] hover:text-white lg:flex', collapsed && 'lg:justify-center lg:px-0')}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={collapsed ? 'Expand sidebar' : undefined}
           >
-            <span className="flex size-8 items-center justify-center">
-              {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
-            </span>
+            {collapsed ? <PanelLeftOpen className="size-[18px] shrink-0" aria-hidden /> : <PanelLeftClose className="size-[18px] shrink-0" aria-hidden />}
             <span className={clsx(collapsed && 'lg:sr-only')}>Collapse</span>
           </button>
         </div>
@@ -289,7 +243,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <div className={clsx('flex min-w-0 flex-1 flex-col transition-[padding] duration-300', collapsed ? 'lg:pl-20' : 'lg:pl-64')}>
         <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-stone-200/70 bg-plane/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2">
-            <button type="button" className="-ml-1 rounded-xl p-2 text-stone-600 hover:bg-sand-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+            <button type="button" className="-ml-2 grid size-10 place-items-center rounded-lg text-stone-600 hover:bg-sand-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
               <Menu className="size-5" />
             </button>
             {current ? (

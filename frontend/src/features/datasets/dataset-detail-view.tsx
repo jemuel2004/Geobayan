@@ -117,7 +117,6 @@ export function DatasetDetailView({ id }: { id: string }) {
         title={d.name}
         description={d.description ?? undefined}
         icon={KIND_INFO[d.kind].icon}
-        accent={KIND_INFO[d.kind].accent}
         actions={<DatasetActions dataset={d} onChanged={refresh} onDeleted={() => router.replace('/admin/datasets')} />}
       />
 

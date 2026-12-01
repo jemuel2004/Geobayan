@@ -49,7 +49,6 @@ export function FacilitiesView() {
         title="Facilities"
         description="Review, correct and verify facility records."
         icon={<MapPin />}
-        accent="coral"
         actions={
           can('planner') ? (
             <Button icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>

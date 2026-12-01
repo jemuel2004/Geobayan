@@ -28,7 +28,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
 
   return (
     <div>
-      <PageHeader title="Settings" description="Your account and how GeoBayan works for your LGU." icon={<SettingsIcon />} accent="sand" />
+      <PageHeader title="Settings" description="Your account and how GeoBayan works for your LGU." icon={<SettingsIcon />} />
 
       {/* minmax(0,1fr): the scrolling pill row must not widen the page on phones */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[264px_minmax(0,1fr)]">

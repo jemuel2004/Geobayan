@@ -30,6 +30,10 @@ export function StatisticsView() {
   const { data: national } = useApi<{ data: Overview }>(!areaCode ? '/public/summary' : null);
 
   const rows = useMemo(() => data?.data ?? [], [data]);
+  // Label the rows by their own level. While a newly picked area loads, childLevel is still unknown (null) but the
+  // previous rows stay on screen (keepPreviousData): reading LEVEL_LABEL[childLevel] then crashed the whole page.
+  const shownLevel: Level | null = rows[0]?.level ?? childLevel;
+  const levelLabel = shownLevel ? LEVEL_LABEL[shownLevel] : 'Area';
   const ranked = useMemo(
     () =>
       rows
@@ -99,7 +103,7 @@ export function StatisticsView() {
                 <div className="grid gap-5 lg:grid-cols-2">
                   <Reveal variant="up">
                     <ChartFrame
-                      title={`Per 10,000 people by ${LEVEL_LABEL[childLevel!].toLowerCase()}`}
+                      title={`Per 10,000 people by ${levelLabel.toLowerCase()}`}
                       subtitle={rows.length > 25 ? 'Top 25 shown · table lists all' : undefined}
                       table={
                         <DataTable
@@ -108,7 +112,7 @@ export function StatisticsView() {
                           maxHeight={420}
                           initialSort={{ key: 'per10k', dir: 'desc' }}
                           columns={[
-                            { key: 'name', header: LEVEL_LABEL[childLevel!], sortValue: (r) => r.name },
+                            { key: 'name', header: levelLabel, sortValue: (r) => r.name },
                             { key: 'population', header: 'Population', align: 'right', sortValue: (r) => r.population, render: (r) => formatNumber(r.population) },
                             { key: 'facilities', header: 'Facilities', align: 'right', sortValue: (r) => r.facilities, render: (r) => formatNumber(r.facilities) },
                             { key: 'per10k', header: 'Per 10,000', align: 'right', sortValue: (r) => r.facilitiesPer10k, render: (r) => formatNumber(r.facilitiesPer10k, 2) },

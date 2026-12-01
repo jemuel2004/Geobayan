@@ -152,7 +152,6 @@ export function UsersView() {
         title="Users"
         description="Staff accounts and what each role can change."
         icon={<UserCog />}
-        accent="ocean"
         actions={
           <Button icon={<UserPlus className="size-4" />} onClick={() => setEditing('new')}>
             Add user

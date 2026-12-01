@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2, Gauge, LayoutGrid, Map as MapIcon, MapPinned, Table2 } from 'lucide-react';
+import { Building2, Gauge, LayoutGrid, Map as MapIcon, MapPinned } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AreaPicker } from '@/components/area-picker';
 import { BarListChart } from '@/components/charts/bar-list-chart';
@@ -9,7 +9,6 @@ import { CategorySelect } from '@/components/category-select';
 import { Card, CardHeader } from '@/components/ui/card';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/feedback';
-import { IconTile } from '@/components/ui/icon-tile';
 import { InfoTip } from '@/components/ui/info-tip';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatTile } from '@/components/ui/stat-tile';
@@ -83,7 +82,6 @@ export function InfrastructureView() {
           </span>
         }
         icon={<Building2 />}
-        accent="ocean"
       />
       <Card className="mb-5 flex flex-wrap items-center gap-2 p-3.5">
         <AreaPicker value={areaCode} onChange={setAreaCode} nationalLabel="All regions" />
@@ -94,7 +92,7 @@ export function InfrastructureView() {
       {isLoading && !data ? <LoadingBlock /> : null}
       {data ? (
         <div className={isValidating ? 'is-refreshing space-y-5' : 'space-y-5'}>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatTile label={`${levelLabel} areas`} value={data.summary.areas} sub={area ? `in ${area.name}` : 'nationwide'} icon={<MapIcon />} accent="ocean" />
             <StatTile label="Facilities" value={data.summary.facilities} format={formatCompact} icon={<MapPinned />} accent="coral" />
             <StatTile label="Per 10,000 people" value={data.summary.facilitiesPer10k} format={(n) => formatNumber(n, 2)} icon={<Gauge />} accent="leaf" />
@@ -121,7 +119,7 @@ export function InfrastructureView() {
                 </ChartFrame>
               </div>
               <Card className="overflow-hidden">
-                <CardHeader title="Distribution" icon={<IconTile icon={<Table2 />} accent="ocean" size="sm" />} />
+                <CardHeader title="Distribution" />
                 <DataTable rows={withGroups} rowKey={(r) => r.psgcCode} columns={columns} initialSort={{ key: 'facilities', dir: 'desc' }} maxHeight={560} />
               </Card>
             </>
