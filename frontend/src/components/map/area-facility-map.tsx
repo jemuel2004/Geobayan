@@ -9,9 +9,9 @@ import type { BoundaryProps, FeatureCollection, Group } from '@/lib/types';
 import { ChoroplethLayer } from './choropleth-layer';
 import { FacilityLayer } from './facility-layer';
 import { groupColor } from './groups';
-import { FlyTo, PickPoint, PointMarker } from './map-helpers';
+import { FlyTo, PickPoint, PointMarker, SelectedMarker } from './map-helpers';
 import { MapLegend, MapOverlay } from './map-legend';
-import { MapView } from './map-view';
+import { MapView, type BBox } from './map-view';
 
 export const AREA_METRICS = {
   per10k: {
@@ -42,19 +42,31 @@ export interface AreaFacilityMapProps {
   vectorTiles: boolean;
   clusterBelowZoom: number;
   dataVersion: number;
-  onFacility: (id: number) => void;
+  onFacility: (id: number, point: { lon: number; lat: number }) => void;
   onTruncated: (t: boolean) => void;
   picking?: boolean;
   onPick?: (p: { lon: number; lat: number }) => void;
   origin?: { lon: number; lat: number } | null;
   flyTarget: { lon: number; lat: number; zoom?: number; key?: string | number } | null;
-  /** Zoom to the areas whenever they change (default true). Off while a linked facility is in focus, so the
-   *  first load of the areas does not zoom back out over it. */
+  /**
+   * The selected area's own bounds: the camera starts moving as soon as they are known (before its sub-areas have
+   * loaded) and returns to the home view when cleared. Undefined: zoom to the areas shown whenever they change.
+   */
+  focus?: BBox | null;
+  /** Zoom to the areas whenever they change (default true; used when `focus` is not given). Off while a linked
+   *  facility is in focus, so the first load of the areas does not zoom back out over it. */
   fitAreas?: boolean;
+  /** The selected facility, ringed on the map. */
+  selectedPoint?: { lon: number; lat: number } | null;
+  onLocate?: (p: { lon: number; lat: number }) => void;
+  /** Space covered by panels drawn over the map. */
+  padding?: { top?: number; right?: number; bottom?: number; left?: number };
   center: [number, number];
   zoom: number;
   /** Where the legends float (keep them clear of panels drawn over the map). */
   legendPosition?: 'bottom-left' | 'bottom-right';
+  /** Hide the legends on phones (something else uses the bottom of the map for now). */
+  legendHiddenOnPhone?: boolean;
 }
 
 /** Choropleth of areas (sequential blue, quantile classes) with facility points on top. */
@@ -79,14 +91,28 @@ export default function AreaFacilityMap(props: AreaFacilityMapProps) {
     { label: 'Group of facilities (zoom in)', color: CLUSTER },
   ];
 
+  const home = useMemo(() => ({ center: props.center, zoom: props.zoom }), [props.center, props.zoom]);
+
   return (
-    <MapView center={props.center} zoom={props.zoom} authenticated={props.scope === 'admin'} className="h-full w-full">
+    <MapView
+      center={props.center}
+      zoom={props.zoom}
+      home={home}
+      fitBounds={props.focus}
+      padding={props.padding}
+      threeD
+      locate
+      onLocate={props.onLocate}
+      authenticated={props.scope === 'admin'}
+      className="h-full w-full"
+    >
       <ChoroplethLayer
         id="areas"
         data={boundaries}
         fillFor={fillFor}
+        heightFor={m.value}
         fillOpacity={0.55}
-        fit={props.fitAreas ?? true}
+        fit={props.focus === undefined ? props.fitAreas ?? true : false}
         selectedCode={props.selectedArea}
         onSelect={(p) => {
           if (!props.picking) props.onAreaClick(p.psgc_code);
@@ -108,9 +134,10 @@ export default function AreaFacilityMap(props: AreaFacilityMapProps) {
         onTruncated={props.onTruncated}
       />
       <PointMarker id="origin-point" point={props.origin ?? null} />
+      <SelectedMarker point={props.selectedPoint ?? null} />
       {props.onPick ? <PickPoint enabled={Boolean(props.picking)} onPick={props.onPick} /> : null}
       <FlyTo target={props.flyTarget} />
-      <MapOverlay position={props.legendPosition ?? 'bottom-left'}>
+      <MapOverlay position={props.legendPosition ?? 'bottom-left'} className={props.legendHiddenOnPhone ? 'max-lg:hidden' : undefined}>
         <div id="map-legends" className={clsx('flex flex-col gap-2', !legendOpen && 'max-lg:hidden')}>
           <MapLegend title="Facilities" items={facilityLegend} />
           <MapLegend title={m.label} items={areaLegend} note="Shading compares the areas shown (quantile classes)." />

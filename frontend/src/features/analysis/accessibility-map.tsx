@@ -33,6 +33,8 @@ export default function AccessibilityMap(props: AccessibilityMapProps) {
     const r = byCode.get(p.psgc_code);
     return r ? bandOf(r.distanceM).color : null;
   }, [byCode]);
+  // 3D: the farther the nearest facility, the taller the barangay.
+  const heightFor = useCallback((p: BoundaryProps) => byCode.get(p.psgc_code)?.distanceM ?? null, [byCode]);
   const categories = useMemo(() => [props.categoryCode], [props.categoryCode]);
   const highlight = useMemo(() => [props.groupCode], [props.groupCode]);
 
@@ -49,11 +51,12 @@ export default function AccessibilityMap(props: AccessibilityMapProps) {
 
   return (
     <>
-      <MapView authenticated className="h-[480px] w-full">
+      <MapView authenticated threeD className="h-[480px] w-full">
         <ChoroplethLayer
           id="access-areas"
           data={props.boundaries}
           fillFor={fillFor}
+          heightFor={heightFor}
           fillOpacity={0.7}
           selectedCode={props.selected}
           onSelect={(p) => props.onSelect(p.psgc_code)}

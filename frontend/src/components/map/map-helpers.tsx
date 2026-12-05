@@ -1,19 +1,47 @@
 'use client';
 
-import type * as maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { INK } from '@/lib/palette';
-import { safeRemove, useMap } from './map-view';
+import { FLIGHT, safeRemove, useMap } from './map-view';
 
-/** Flies to a point whenever the target changes. */
+/**
+ * Flies to a point whenever the target changes. The flight's length follows the distance (a short hop is quick, a
+ * trip across the country zooms out and back in calmly); with "reduce motion" on, MapLibre jumps instead.
+ */
 export function FlyTo({ target }: { target: { lon: number; lat: number; zoom?: number; key?: string | number } | null }) {
   const map = useMap();
   const key = target ? `${target.lon},${target.lat},${target.zoom ?? ''},${target.key ?? ''}` : '';
   useEffect(() => {
     if (!target) return;
-    map.flyTo({ center: [target.lon, target.lat], zoom: Math.max(map.getZoom(), target.zoom ?? 14), duration: 900 });
+    map.flyTo({ center: [target.lon, target.lat], zoom: Math.max(map.getZoom(), target.zoom ?? 14), ...FLIGHT });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, key]);
+  return null;
+}
+
+/** A pulsing ring on the selected facility, so the eye finds it after the camera moves. */
+export function SelectedMarker({ point }: { point: { lon: number; lat: number } | null }) {
+  const map = useMap();
+  const marker = useRef<maplibregl.Marker | null>(null);
+  useEffect(() => {
+    const el = document.createElement('div');
+    el.className = 'gb-selected-marker';
+    el.setAttribute('aria-hidden', 'true');
+    marker.current = new maplibregl.Marker({ element: el });
+    return () => {
+      marker.current?.remove();
+      marker.current = null;
+    };
+  }, [map]);
+  const lon = point?.lon;
+  const lat = point?.lat;
+  useEffect(() => {
+    const m = marker.current;
+    if (!m) return;
+    if (lon === undefined || lat === undefined) m.remove();
+    else m.setLngLat([lon, lat]).addTo(map);
+  }, [map, lon, lat]);
   return null;
 }
 

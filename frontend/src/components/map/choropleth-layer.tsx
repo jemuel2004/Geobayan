@@ -4,13 +4,27 @@ import * as maplibregl from 'maplibre-gl';
 import { useEffect, useMemo, useRef } from 'react';
 import { NO_DATA } from '@/lib/palette';
 import type { FeatureCollection } from '@/lib/types';
-import { bboxOf, firstFacilityLayer, safeRemove, useBasemap, useMap, type BBox } from './map-view';
+import { bboxOf, FLIGHT, firstFacilityLayer, safeRemove, useBasemap, useIs3D, useMap, type BBox } from './map-view';
+
+/** Great-circle length of a bbox diagonal, in meters. */
+function diagonalMeters([minX, minY, maxX, maxY]: BBox): number {
+  const rad = Math.PI / 180;
+  const dLat = (maxY - minY) * rad;
+  const dLon = (maxX - minX) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(minY * rad) * Math.cos(maxY * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
 
 export interface ChoroplethLayerProps<P extends { psgc_code: string }> {
   id: string;
   data: FeatureCollection<P> | null | undefined;
   /** Fill color for an area (null = no data). Memoize it (useCallback). */
   fillFor: (props: P) => string | null;
+  /**
+   * The value areas rise by in the 3D view (null = flat). Heights are relative to the areas shown, so a country of
+   * regions and a town of barangays both read well. Memoize it (useCallback).
+   */
+  heightFor?: (props: P) => number | null;
   fillOpacity?: number;
   selectedCode?: string | null;
   onSelect?: (props: P) => void;
@@ -26,6 +40,7 @@ export function ChoroplethLayer<P extends { psgc_code: string }>({
   id,
   data,
   fillFor,
+  heightFor,
   fillOpacity = 0.7,
   selectedCode,
   onSelect,
@@ -37,22 +52,54 @@ export function ChoroplethLayer<P extends { psgc_code: string }>({
   handlers.current = { onSelect, tooltip };
   const source = `${id}-src`;
   const fillId = `${id}-fill`;
+  const extrusionId = `${id}-3d`;
   const lineId = `${id}-line`;
   const selectedId = `${id}-selected`;
+  const is3D = useIs3D() && Boolean(heightFor);
 
   const prepared = useMemo(() => {
     if (!data) return null;
+    // 3D heights: value / 95th percentile (one outlier does not flatten the rest), up to 8% of the data's diagonal.
+    let heights: number[] | null = null;
+    if (heightFor) {
+      const values = data.features.map((f) => heightFor(f.properties));
+      const positive = values.filter((v): v is number => v !== null && Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+      const top = positive.length ? positive[Math.min(positive.length - 1, Math.floor(positive.length * 0.95))]! : 0;
+      const bbox = bboxOf(data);
+      const maxH = Math.max(400, (bbox ? diagonalMeters(bbox) : 0) * 0.08);
+      heights = values.map((v) => (v !== null && v > 0 && top > 0 ? Math.max(0.03, Math.min(1, v / top)) * maxH : 0));
+    }
     return {
       type: 'FeatureCollection' as const,
-      features: data.features.map((f) => ({ ...f, properties: { ...f.properties, _fill: fillFor(f.properties) ?? NO_DATA } })),
+      features: data.features.map((f, i) => ({
+        ...f,
+        properties: { ...f.properties, _fill: fillFor(f.properties) ?? NO_DATA, _h: heights?.[i] ?? 0 },
+      })),
     };
-  }, [data, fillFor]);
+  }, [data, fillFor, heightFor]);
 
   useEffect(() => {
     map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: 'psgc_code' });
     const before = firstFacilityLayer(map);
     map.addLayer(
       { id: fillId, type: 'fill', source, paint: { 'fill-color': ['get', '_fill'], 'fill-opacity': fillOpacity } },
+      before,
+    );
+    // Always present (hidden in 2D) so the hover and click handlers below never point at a missing layer.
+    map.addLayer(
+      {
+        id: extrusionId,
+        type: 'fill-extrusion',
+        source,
+        layout: { visibility: 'none' },
+        paint: {
+          'fill-extrusion-color': ['get', '_fill'],
+          'fill-extrusion-height': ['get', '_h'],
+          'fill-extrusion-base': 0,
+          'fill-extrusion-opacity': 0.88,
+          'fill-extrusion-vertical-gradient': true,
+        },
+      },
       before,
     );
     map.addLayer(
@@ -74,14 +121,24 @@ export function ChoroplethLayer<P extends { psgc_code: string }>({
       },
       before,
     );
-    return () => safeRemove(map, [selectedId, lineId, fillId], source);
-  }, [map, source, fillId, lineId, selectedId, fillOpacity]);
+    return () => safeRemove(map, [selectedId, lineId, extrusionId, fillId], source);
+  }, [map, source, fillId, extrusionId, lineId, selectedId, fillOpacity]);
 
-  // Over satellite photos the shading is lighter so the ground stays visible.
+  // Over satellite photos the shading is lighter so the ground stays visible; at street level it fades further,
+  // so streets and names under a large area stay readable.
   const basemap = useBasemap();
   useEffect(() => {
-    if (map.getLayer(fillId)) map.setPaintProperty(fillId, 'fill-opacity', basemap.imagery ? fillOpacity * 0.65 : fillOpacity);
+    if (!map.getLayer(fillId)) return;
+    const base = basemap.imagery ? fillOpacity * 0.65 : fillOpacity;
+    map.setPaintProperty(fillId, 'fill-opacity', ['interpolate', ['linear'], ['zoom'], 12, base, 16, base * 0.35]);
   }, [map, fillId, fillOpacity, basemap]);
+
+  // 3D: the areas rise (flat shading hidden underneath); 2D: flat shading.
+  useEffect(() => {
+    if (!map.getLayer(extrusionId)) return;
+    map.setLayoutProperty(extrusionId, 'visibility', is3D ? 'visible' : 'none');
+    map.setLayoutProperty(fillId, 'visibility', is3D ? 'none' : 'visible');
+  }, [map, extrusionId, fillId, is3D]);
 
   useEffect(() => {
     const src = map.getSource(source) as maplibregl.GeoJSONSource | undefined;
@@ -91,7 +148,7 @@ export function ChoroplethLayer<P extends { psgc_code: string }>({
   useEffect(() => {
     if (!fit || !data?.features.length) return;
     const bbox = bboxOf(data);
-    if (bbox) map.fitBounds(bbox, { padding: 40, duration: 600, maxZoom: 14 });
+    if (bbox) map.fitBounds(bbox, { padding: 40, maxZoom: 14, ...FLIGHT });
   }, [map, data, fit]);
 
   useEffect(() => {
@@ -118,16 +175,21 @@ export function ChoroplethLayer<P extends { psgc_code: string }>({
       const props = e.features?.[0]?.properties as P | undefined;
       if (props) handlers.current.onSelect?.(props);
     };
-    map.on('mousemove', fillId, onMove);
-    map.on('mouseleave', fillId, onLeave);
-    map.on('click', fillId, onClick);
+    // Hidden layers fire nothing, so the flat and the raised layer can share the handlers.
+    for (const layer of [fillId, extrusionId]) {
+      map.on('mousemove', layer, onMove);
+      map.on('mouseleave', layer, onLeave);
+      map.on('click', layer, onClick);
+    }
     return () => {
-      map.off('mousemove', fillId, onMove);
-      map.off('mouseleave', fillId, onLeave);
-      map.off('click', fillId, onClick);
+      for (const layer of [fillId, extrusionId]) {
+        map.off('mousemove', layer, onMove);
+        map.off('mouseleave', layer, onLeave);
+        map.off('click', layer, onClick);
+      }
       popup.remove();
     };
-  }, [map, fillId]);
+  }, [map, fillId, extrusionId]);
 
   return null;
 }

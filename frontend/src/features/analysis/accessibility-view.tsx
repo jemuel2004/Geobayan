@@ -10,6 +10,7 @@ import { ChartFrame } from '@/components/charts/chart-frame';
 import { CategorySelect } from '@/components/category-select';
 import { Card, CardHeader } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
+import { AnalysisProgress } from '@/components/ui/analysis-progress';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/feedback';
 import { Checkbox, Field, Input } from '@/components/ui/field';
 import { InfoTip } from '@/components/ui/info-tip';
@@ -42,7 +43,7 @@ export function AccessibilityView() {
   const radiusParam = radius && Number(radius) >= 50 ? Number(radius) : undefined;
 
   const ready = Boolean(areaCode && category);
-  const { data, error, isLoading, isValidating } = useApi<{ data: CoverageResult }>(
+  const { data, error, isValidating } = useApi<{ data: CoverageResult }>(
     ready ? `/accessibility${qs({ area: areaCode, category, radius: radiusParam })}` : null,
   );
   const { data: boundaries } = useApi<FeatureCollection<BoundaryProps>>(areaCode ? `/boundaries/geojson${qs({ level: 'barangay', parent: areaCode })}` : null);
@@ -50,7 +51,8 @@ export function AccessibilityView() {
     ready && showServiceAreas ? `/accessibility/service-areas${qs({ area: areaCode, category, radius: radiusParam })}` : null,
   );
 
-  const c = data?.data;
+  // A previous area's or category's result stays in SWR while the new one loads: show only the current choice.
+  const c = data?.data && data.data.area.psgcCode === areaCode && data.data.category.code === category ? data.data : undefined;
   const bandData = useMemo(
     () => (c?.bands ?? []).map((b) => ({ label: b.label, value: b.population, color: b.key === 'none' ? NONE_BAND.color : bandColor(b.key) })),
     [c],
@@ -87,8 +89,14 @@ export function AccessibilityView() {
           </EmptyState>
         </Card>
       ) : null}
-      {error ? <Alert tone="danger">{error.message}</Alert> : null}
-      {ready && isLoading && !data ? <LoadingBlock label="Running spatial analysis…" /> : null}
+      {error && !isValidating ? <Alert tone="danger">{error.message}</Alert> : null}
+      {ready && isValidating && !c ? (
+        <AnalysisProgress
+          title={`Measuring the distance to the nearest ${cat ? cat.name.toLowerCase() : 'facility'}…`}
+          detail="For every barangay in this area, and who lives within the service radius."
+          slowHint="Still working. A whole region takes the longest; a province or a city gives a faster answer."
+        />
+      ) : null}
 
       {c ? (
         <div className={isValidating ? 'is-refreshing space-y-5' : 'space-y-5'}>

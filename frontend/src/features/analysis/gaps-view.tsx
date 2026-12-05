@@ -12,6 +12,7 @@ import { NeedBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
+import { AnalysisProgress } from '@/components/ui/analysis-progress';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/feedback';
 import { Field } from '@/components/ui/field';
 import { InfoTip } from '@/components/ui/info-tip';
@@ -70,14 +71,15 @@ export function GapsView() {
   }, [settings, applied]);
 
   const ready = Boolean(areaCode && applied?.cats.length);
-  const { data, error, isLoading, isValidating } = useApi<{ data: GapResult }>(
+  const { data, error, isValidating } = useApi<{ data: GapResult }>(
     ready
       ? `/gaps${qs({ area: areaCode, categories: applied!.cats, wDistance: applied!.weights.distance, wSupply: applied!.weights.supply, wPopulation: applied!.weights.population })}`
       : null,
   );
   const { data: boundaries } = useApi<FeatureCollection<BoundaryProps>>(areaCode ? `/boundaries/geojson${qs({ level: 'barangay', parent: areaCode })}` : null);
 
-  const g = data?.data;
+  // Results of a previously chosen area stay in SWR while the new one loads: show only the area that is selected.
+  const g = data?.data && data.data.area.psgcCode === areaCode ? data.data : undefined;
   const names = useMemo(() => new Map(categories.map((c) => [c.code, c.name])), [categories]);
   const perCategory = useMemo(
     () => (g?.summary.perCategory ?? []).map((p) => ({ label: p.name, value: (p.shareBeyondRadius ?? 0) * 100 })).sort((a, b) => b.value - a.value),
@@ -150,8 +152,14 @@ export function GapsView() {
           <EmptyState icon={<Target />} title="Choose an area to rank its barangays" />
         </Card>
       ) : null}
-      {error ? <Alert tone="danger">{error.message}</Alert> : null}
-      {ready && isLoading && !data ? <LoadingBlock label="Scoring barangays…" /> : null}
+      {error && !isValidating ? <Alert tone="danger">{error.message}</Alert> : null}
+      {ready && isValidating && !g ? (
+        <AnalysisProgress
+          title="Scoring the barangays of this area…"
+          detail={`${applied!.cats.length} ${applied!.cats.length === 1 ? 'category' : 'categories'}: distance to the nearest facility, supply per person and population size.`}
+          slowHint="Still working. A whole region takes the longest; a province or a city gives a faster answer."
+        />
+      ) : null}
 
       {g ? (
         <div className={isValidating ? 'is-refreshing space-y-5' : 'space-y-5'}>

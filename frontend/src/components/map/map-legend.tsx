@@ -62,7 +62,15 @@ export function LegendBar({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap gap-x-8 gap-y-3 border-t border-stone-100 px-4 py-3">{children}</div>;
 }
 
-export function MapOverlay({ position, children }: { position: 'top-left' | 'bottom-left' | 'top-right' | 'bottom-right'; children: ReactNode }) {
+export function MapOverlay({
+  position,
+  className,
+  children,
+}: {
+  position: 'top-left' | 'bottom-left' | 'top-right' | 'bottom-right';
+  className?: string;
+  children: ReactNode;
+}) {
   const pos = {
     'top-left': 'left-3 top-3',
     'bottom-left': 'bottom-8 left-3',
@@ -70,5 +78,5 @@ export function MapOverlay({ position, children }: { position: 'top-left' | 'bot
     // Above the attribution button, which grows to 32px on touch screens.
     'bottom-right': 'bottom-8 right-3 pointer-coarse:bottom-14',
   }[position];
-  return <div className={clsx('pointer-events-none absolute z-10 flex flex-col gap-2', pos)}>{children}</div>;
+  return <div className={clsx('pointer-events-none absolute z-10 flex flex-col gap-2', pos, className)}>{children}</div>;
 }

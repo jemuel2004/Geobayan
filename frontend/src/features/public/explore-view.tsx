@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { Building2, ChevronRight, Crosshair, Layers, LocateFixed, MapPin, Navigation, Search, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CategorySelect } from '@/components/category-select';
 import { GroupHighlighter } from '@/components/map/group-highlighter';
 import { DEFAULT_HIGHLIGHT } from '@/components/map/groups';
@@ -14,8 +14,8 @@ import { Segmented } from '@/components/ui/segmented';
 import { qs, useApi } from '@/lib/api';
 import { PH_VIEW } from '@/lib/config';
 import { formatDistance, formatNumber, LEVEL_LABEL } from '@/lib/format';
-import { settingValue, useCategories, useDebounced, usePublicConfig } from '@/lib/hooks';
-import type { AreaDetail, AreaOption, BoundaryProps, FeatureCollection, Level } from '@/lib/types';
+import { settingValue, useCategories, useDebounced, useMediaQuery, usePublicConfig } from '@/lib/hooks';
+import type { AreaDetail, AreaOption, BoundaryProps, FacilityDetail, FeatureCollection, Level } from '@/lib/types';
 import { FacilityCard } from './facility-card';
 
 const AreaFacilityMap = dynamic(() => import('@/components/map/area-facility-map'), {
@@ -37,8 +37,31 @@ interface NearestItem {
   municipalityName: string | null;
 }
 
+type Point = { lon: number; lat: number };
+type Hit = { kind: 'area'; key: string; area: AreaOption } | { kind: 'facility'; key: string; facility: NearestItem };
+
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const compass = (deg: number) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+
+/** Phones: the selected facility in a strip over the map (the full card is further down the page). */
+function FacilityPeek({ id, onDetails, onClose }: { id: number; onDetails: () => void; onClose: () => void }) {
+  const { data } = useApi<{ data: FacilityDetail }>(`/public/facilities/${id}`);
+  const f = data?.data;
+  return (
+    <div className="absolute inset-x-3 bottom-3 z-10 flex items-center gap-2 rounded-2xl bg-white p-2 pl-4 shadow-lift ring-1 ring-stone-200/80 animate-fade-in lg:hidden">
+      <div className="min-w-0 flex-1 py-1">
+        <p className="truncate text-[13px] font-medium text-coral-600">{f?.categoryName ?? 'Facility'}</p>
+        <p className="truncate text-[15px] font-semibold text-ink">{f ? f.name ?? 'Unnamed facility' : 'Loading…'}</p>
+      </div>
+      <Button size="sm" variant="secondary" onClick={onDetails}>
+        Details
+      </Button>
+      <button type="button" onClick={onClose} aria-label="Close" className="grid size-10 shrink-0 place-items-center rounded-xl text-stone-500 hover:bg-sand-100">
+        <X className="size-4" />
+      </button>
+    </div>
+  );
+}
 
 export function ExploreView() {
   const params = useSearchParams();
@@ -46,6 +69,7 @@ export function ExploreView() {
   const config = cfg?.data;
   const view = settingValue(config, 'map.default_view', PH_VIEW);
   const { categories, groups } = useCategories(true);
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
 
   // Deep links from the home page: ?area=, ?facility=, ?q=, ?highlight=
   const initialFacility = Number(params.get('facility')) || null;
@@ -57,32 +81,48 @@ export function ExploreView() {
   const [showOthers, setShowOthers] = useState(true);
   const [areaCode, setAreaCode] = useState<string | null>(() => params.get('area'));
   const [facilityId, setFacilityId] = useState<number | null>(initialFacility);
+  const [selectedPoint, setSelectedPoint] = useState<Point | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [origin, setOrigin] = useState<{ lon: number; lat: number } | null>(null);
+  const [origin, setOrigin] = useState<Point | null>(null);
   const [nearCategory, setNearCategory] = useState('');
   const [geoError, setGeoError] = useState<string | null>(null);
   const [flyTarget, setFlyTarget] = useState<{ lon: number; lat: number; zoom?: number; key?: number } | null>(null);
   const [search, setSearch] = useState(() => params.get('q') ?? '');
   const [searchOpen, setSearchOpen] = useState(() => Boolean(params.get('q')));
+  const [active, setActive] = useState(-1);
   const q = useDebounced(search.trim(), 300);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   const { data: deepFacility } = useApi<{ data: { lat: number; lon: number } }>(initialFacility ? `/public/facilities/${initialFacility}` : null);
   useEffect(() => {
-    if (deepFacility?.data && initialFacility) setFlyTarget({ lon: deepFacility.data.lon, lat: deepFacility.data.lat, zoom: 15, key: initialFacility });
+    if (!deepFacility?.data || !initialFacility) return;
+    const p = { lon: deepFacility.data.lon, lat: deepFacility.data.lat };
+    setSelectedPoint(p);
+    setFlyTarget({ ...p, zoom: 15, key: initialFacility });
   }, [deepFacility, initialFacility]);
 
+  // The loaded area can still be the previous one while the next loads: the panel and the camera use only a match.
   const { data: areaData } = useApi<{ data: AreaDetail }>(areaCode ? `/public/boundaries/${areaCode}` : null);
-  const area = areaCode ? areaData?.data ?? null : null;
+  const loadedArea = areaCode ? areaData?.data ?? null : null;
+  const area = loadedArea && loadedArea.psgcCode === areaCode ? loadedArea : null;
+  // Camera focus: the area's bounds once known; kept while the next area loads (no detour to the whole country).
+  const [focus, setFocus] = useState<[number, number, number, number] | null>(null);
+  useEffect(() => {
+    if (!areaCode) setFocus(null);
+    else if (area?.bbox) setFocus(area.bbox);
+  }, [areaCode, area]);
 
-  // Which polygons to show: children of the selected area (siblings for a barangay).
+  // Which polygons to show: children of the selected area (siblings for a barangay). The previous area's stay on
+  // screen until the next area is known.
   const boundaryQuery = useMemo(() => {
     if (!areaCode) return { level: 'region' as Level, parent: undefined };
-    if (!area) return null;
-    const next = NEXT_LEVEL[area.level];
-    if (next) return { level: next, parent: area.psgcCode };
-    return { level: 'barangay' as Level, parent: area.municipalityPsgc ?? area.parentPsgc ?? undefined };
-  }, [areaCode, area]);
+    if (!loadedArea) return null;
+    const next = NEXT_LEVEL[loadedArea.level];
+    if (next) return { level: next, parent: loadedArea.psgcCode };
+    return { level: 'barangay' as Level, parent: loadedArea.municipalityPsgc ?? loadedArea.parentPsgc ?? undefined };
+  }, [areaCode, loadedArea]);
   const { data: boundaries } = useApi<FeatureCollection<BoundaryProps>>(
     boundaryQuery ? `/public/boundaries/geojson${qs({ level: boundaryQuery.level, parent: boundaryQuery.parent })}` : null,
   );
@@ -90,11 +130,67 @@ export function ExploreView() {
   const { data: nearest, isLoading: nearestLoading } = useApi<{ data: NearestItem[] }>(
     origin ? `/public/nearest${qs({ lat: origin.lat.toFixed(6), lng: origin.lon.toFixed(6), category: nearCategory, limit: 8 })}` : null,
   );
-  const { data: areaHits } = useApi<{ data: AreaOption[] }>(q.length >= 2 ? `/public/boundaries/search?q=${encodeURIComponent(q)}` : null);
-  const { data: facilityHits } = useApi<{ data: (NearestItem & { categoryName: string })[] }>(
-    q.length >= 2 ? `/public/facilities/search?q=${encodeURIComponent(q)}` : null,
+
+  // Search: places first, then facilities, as one list (arrow keys and Enter move through both).
+  const searchable = q.length >= 2;
+  const { data: areaHits, isValidating: areasLoading } = useApi<{ data: AreaOption[] }>(
+    searchable ? `/public/boundaries/search?q=${encodeURIComponent(q)}` : null,
   );
-  const hasHits = Boolean(areaHits?.data.length || facilityHits?.data.length);
+  const { data: facilityHits, isValidating: facilitiesLoading } = useApi<{ data: NearestItem[] }>(
+    searchable ? `/public/facilities/search?q=${encodeURIComponent(q)}` : null,
+  );
+  const hits = useMemo<Hit[]>(
+    () =>
+      searchable
+        ? [
+            ...(areaHits?.data ?? []).map((a) => ({ kind: 'area' as const, key: `a-${a.psgcCode}`, area: a })),
+            ...(facilityHits?.data ?? []).map((f) => ({ kind: 'facility' as const, key: `f-${f.id}`, facility: f })),
+          ]
+        : [],
+    [searchable, areaHits, facilityHits],
+  );
+  const searching = searchable && (areasLoading || facilitiesLoading);
+  const upToDate = q === search.trim();
+  useEffect(() => setActive(-1), [q]);
+
+  const selectFacility = (id: number, point: Point, fly: boolean) => {
+    setFacilityId(id);
+    setSelectedPoint(point);
+    if (fly) setFlyTarget({ ...point, zoom: 15, key: id });
+  };
+  const clearFacility = () => {
+    setFacilityId(null);
+    setSelectedPoint(null);
+  };
+
+  const pick = (hit: Hit) => {
+    if (hit.kind === 'area') setAreaCode(hit.area.psgcCode);
+    else selectFacility(hit.facility.id, { lon: hit.facility.lon, lat: hit.facility.lat }, true);
+    setSearch('');
+    setSearchOpen(false);
+    setActive(-1);
+    // Closes the phone keyboard, so the whole map is in view while it moves.
+    inputRef.current?.blur();
+  };
+
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' && hits.length) {
+      e.preventDefault();
+      setSearchOpen(true);
+      setActive((i) => (i + 1) % hits.length);
+    } else if (e.key === 'ArrowUp' && hits.length) {
+      e.preventDefault();
+      setActive((i) => (i <= 0 ? hits.length - 1 : i - 1));
+    } else if (e.key === 'Enter') {
+      // The phone's Search key: the highlighted result, else the first one (once the list matches what was typed).
+      e.preventDefault();
+      const hit = hits[active >= 0 ? active : 0];
+      if (hit && upToDate) pick(hit);
+    } else if (e.key === 'Escape') {
+      setSearchOpen(false);
+      setActive(-1);
+    }
+  };
 
   const locateMe = () => {
     setGeoError(null);
@@ -123,11 +219,16 @@ export function ExploreView() {
   const facilitiesInArea = area?.facilityCounts.reduce((s, c) => s + c.count, 0) ?? null;
   const per10k = area?.population && facilitiesInArea !== null ? (facilitiesInArea / area.population) * 10000 : null;
 
+  // Panels over the map: the floating panel on the left (desktop), the search bar on top (phones).
+  const padding = useMemo(() => (isDesktop ? { left: 416 } : { top: 64 }), [isDesktop]);
+  const showList = searchOpen && searchable;
+  const activeId = active >= 0 && hits[active] ? `explore-hit-${hits[active]!.key}` : undefined;
+
   return (
     <div className="relative lg:h-dvh lg:overflow-hidden">
       {/* map: below the fixed header; full-bleed on desktop */}
       {/* Never taller than the screen (a phone held sideways is only ~340px tall). */}
-      <div className="h-[60dvh] min-h-[min(380px,calc(100dvh-1rem))] pt-16 lg:absolute lg:inset-0 lg:h-auto">
+      <div className="relative h-[62dvh] min-h-[min(400px,calc(100dvh-1rem))] pt-16 lg:absolute lg:inset-0 lg:h-auto">
         <AreaFacilityMap
           scope="public"
           metric="per10k"
@@ -140,7 +241,7 @@ export function ExploreView() {
           vectorTiles={config?.capabilities.vectorTiles ?? false}
           clusterBelowZoom={config?.capabilities.clusterBelowZoom ?? 11}
           dataVersion={config?.dataVersion ?? 0}
-          onFacility={setFacilityId}
+          onFacility={(id, p) => selectFacility(id, p, false)}
           onTruncated={setTruncated}
           picking={picking}
           onPick={(p) => {
@@ -149,16 +250,114 @@ export function ExploreView() {
             setTab('nearby');
           }}
           origin={origin}
+          onLocate={(p) => {
+            setOrigin(p);
+            setTab('nearby');
+          }}
+          selectedPoint={selectedPoint}
           flyTarget={flyTarget}
-          fitAreas={!(initialFacility && !areaCode)}
+          focus={focus}
+          padding={padding}
           center={view.center}
           zoom={view.zoom}
           legendPosition="bottom-right"
+          legendHiddenOnPhone={Boolean(facilityId)}
         />
+        {facilityId && !isDesktop ? (
+          <FacilityPeek id={facilityId} onClose={clearFacility} onDetails={() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+        ) : null}
+      </div>
+
+      {/* search: on the map on phones (results stay above the keyboard), at the top of the panel on desktop */}
+      <div className="absolute left-3 right-[60px] top-[76px] z-30 lg:left-4 lg:right-auto lg:top-20 lg:w-[384px] lg:p-4 lg:pb-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-stone-400" aria-hidden />
+          <input
+            ref={inputRef}
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            role="combobox"
+            aria-expanded={showList}
+            aria-controls="explore-search-results"
+            aria-autocomplete="list"
+            aria-activedescendant={activeId}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setSearchOpen(true);
+            }}
+            onFocus={() => setSearchOpen(true)}
+            onBlur={() => setSearchOpen(false)}
+            onKeyDown={onSearchKey}
+            placeholder="Search a place or facility"
+            aria-label="Search a place or facility"
+            className="h-12 w-full rounded-xl border border-stone-200 bg-white pl-10 pr-11 text-ink shadow-lift transition placeholder:text-stone-400 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100 lg:h-11 lg:border-sand-200 lg:bg-sand-50 lg:text-sm lg:shadow-none lg:focus:bg-white [&::-webkit-search-cancel-button]:hidden"
+          />
+          {search ? (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setSearch('');
+                inputRef.current?.focus();
+              }}
+              className="absolute right-1 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 hover:bg-sand-100 hover:text-stone-700"
+              aria-label="Clear search"
+            >
+              <X className="size-4" />
+            </button>
+          ) : null}
+        </div>
+        {showList ? (
+          <div
+            id="explore-search-results"
+            role="listbox"
+            aria-label="Search results"
+            className="thin-scroll-light absolute inset-x-0 top-full mt-1.5 max-h-[min(20rem,48dvh)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-1.5 shadow-lift animate-fade-in lg:inset-x-4 lg:-mt-1"
+          >
+            {hits.map((hit, i) => (
+              <button
+                key={hit.key}
+                id={`explore-hit-${hit.key}`}
+                type="button"
+                role="option"
+                aria-selected={i === active}
+                tabIndex={-1}
+                // Keeps the focus in the field, so the list does not close before the click lands.
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => pick(hit)}
+                className={clsx('flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left', i === active ? 'bg-brand-50' : 'hover:bg-sand-50')}
+              >
+                {hit.kind === 'area' ? (
+                  <MapPin className="size-4 shrink-0 text-brand-600" aria-hidden />
+                ) : (
+                  <Building2 className="size-4 shrink-0 text-coral-500" aria-hidden />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-ink">{hit.kind === 'area' ? hit.area.name : hit.facility.name ?? 'Unnamed facility'}</span>
+                  <span className="block truncate text-xs text-stone-500">
+                    {hit.kind === 'area'
+                      ? `${LEVEL_LABEL[hit.area.level]}${hit.area.parentName ? ` · ${hit.area.parentName}` : ''}`
+                      : `${hit.facility.categoryName}${hit.facility.municipalityName ? ` · ${hit.facility.municipalityName}` : ''}`}
+                  </span>
+                </span>
+              </button>
+            ))}
+            {!hits.length ? (
+              <p className="px-3 py-3 text-sm text-stone-500" role="status">
+                {searching || !upToDate ? 'Searching…' : `No place or facility matches “${q}”.`}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {picking ? (
-        <div className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 animate-fade-in">
+        <div className="pointer-events-none absolute left-1/2 top-[140px] z-20 -translate-x-1/2 animate-fade-in lg:top-24">
           <p className="max-w-[calc(100vw-2rem)] rounded-full bg-ink px-4 py-2 text-center text-sm font-semibold text-white shadow-lift">
             <span className="pointer-coarse:hidden">Click</span>
             <span className="hidden pointer-coarse:inline">Tap</span> the map to set your starting point
@@ -167,86 +366,7 @@ export function ExploreView() {
       ) : null}
 
       {/* floating panel */}
-      <aside className="relative z-10 flex flex-col border-t border-stone-200 bg-white lg:absolute lg:bottom-4 lg:left-4 lg:top-20 lg:w-[384px] lg:rounded-2xl lg:border-0 lg:shadow-lift lg:ring-1 lg:ring-stone-200/70">
-        {/* search */}
-        <div className="relative z-20 p-4 pb-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-stone-400" aria-hidden />
-            <input
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              spellCheck={false}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setSearchOpen(true);
-              }}
-              onFocus={() => setSearchOpen(true)}
-              placeholder="Search a place or facility"
-              aria-label="Search a place or facility"
-              className="h-11 w-full rounded-xl border border-sand-200 bg-sand-50 pl-10 pr-11 text-sm text-ink transition placeholder:text-stone-400 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100 [&::-webkit-search-cancel-button]:hidden"
-            />
-            {search ? (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 hover:bg-sand-100 hover:text-stone-700"
-                aria-label="Clear search"
-              >
-                <X className="size-4" />
-              </button>
-            ) : null}
-          </div>
-          {searchOpen && q.length >= 2 && hasHits ? (
-            <div className="thin-scroll-light absolute inset-x-4 top-full z-30 -mt-1 max-h-80 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-1.5 shadow-lift animate-fade-in">
-              {areaHits?.data.map((a) => (
-                <button
-                  key={a.psgcCode}
-                  type="button"
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-sand-50"
-                  onClick={() => {
-                    setAreaCode(a.psgcCode);
-                    setSearch('');
-                    setSearchOpen(false);
-                  }}
-                >
-                  <MapPin className="size-4 shrink-0 text-brand-500" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-ink">{a.name}</span>
-                    <span className="block truncate text-xs text-stone-500">
-                      {LEVEL_LABEL[a.level]}
-                      {a.parentName ? ` · ${a.parentName}` : ''}
-                    </span>
-                  </span>
-                </button>
-              ))}
-              {facilityHits?.data.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-sand-50"
-                  onClick={() => {
-                    setFacilityId(f.id);
-                    setFlyTarget({ lon: f.lon, lat: f.lat, zoom: 15, key: f.id });
-                    setSearch('');
-                    setSearchOpen(false);
-                  }}
-                >
-                  <Building2 className="size-4 shrink-0 text-coral-500" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-ink">{f.name}</span>
-                    <span className="block truncate text-xs text-stone-500">
-                      {f.categoryName}
-                      {f.municipalityName ? ` · ${f.municipalityName}` : ''}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
+      <aside className="relative z-10 flex flex-col border-t border-stone-200 bg-white pt-4 lg:absolute lg:bottom-4 lg:left-4 lg:top-20 lg:w-[384px] lg:rounded-2xl lg:border-0 lg:pt-[72px] lg:shadow-lift lg:ring-1 lg:ring-stone-200/70">
         {/* area summary */}
         <div className="px-4">
           <div className="rounded-xl bg-brand-950 p-4 text-white">
@@ -268,7 +388,7 @@ export function ExploreView() {
               <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-sun-300">Exploring</p>
             )}
             <div className="flex items-baseline justify-between gap-2">
-              <h1 className="truncate text-xl font-semibold">{area ? area.name : 'Philippines'}</h1>
+              <h1 className="truncate text-xl font-semibold">{area ? area.name : areaCode ? 'Loading…' : 'Philippines'}</h1>
               {area ? <span className="shrink-0 text-xs text-sun-300">{LEVEL_LABEL[area.level]}</span> : null}
             </div>
             {area ? (
@@ -284,9 +404,13 @@ export function ExploreView() {
                   </div>
                 ))}
               </dl>
-            ) : (
-              <p className="mt-1 text-xs text-white/55">Tap an area on the map to zoom in.</p>
-            )}
+            ) : !areaCode ? (
+              <p className="mt-1 text-xs text-white/60">
+                <span className="pointer-coarse:hidden">Click</span>
+                <span className="hidden pointer-coarse:inline">Tap</span> a region on the map, or search above. The 3D button raises each area by its
+                facilities per person.
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -304,7 +428,11 @@ export function ExploreView() {
         </div>
 
         <div className="thin-scroll-light flex-1 space-y-3 overflow-y-auto p-4 lg:rounded-b-3xl">
-          {facilityId ? <FacilityCard id={facilityId} scope="public" onClose={() => setFacilityId(null)} /> : null}
+          {facilityId ? (
+            <div ref={cardRef} className="scroll-mt-20">
+              <FacilityCard id={facilityId} scope="public" onClose={clearFacility} />
+            </div>
+          ) : null}
 
           {tab === 'layers' ? (
             <>
@@ -324,12 +452,9 @@ export function ExploreView() {
               </div>
               {geoError ? <Alert tone="warning">{geoError}</Alert> : null}
               {!origin ? (
-                <div className="flex flex-col items-center rounded-2xl border border-dashed border-sand-300 px-4 py-6 text-center">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
-                    <Navigation className="size-5" aria-hidden />
-                  </span>
-                  <p className="mt-2 text-sm font-semibold text-ink">Choose a starting point</p>
-                  <p className="text-xs text-stone-500">Straight-line distance to the closest facilities.</p>
+                <div className="rounded-2xl border border-dashed border-sand-300 px-4 py-5 text-center">
+                  <p className="text-sm font-semibold text-ink">Choose a starting point</p>
+                  <p className="mt-0.5 text-[13px] text-stone-500">Use your location or a point on the map: the closest facilities are listed here, by straight-line distance.</p>
                 </div>
               ) : null}
               {nearestLoading ? <LoadingBlock className="min-h-16" /> : null}
@@ -342,10 +467,7 @@ export function ExploreView() {
                         'flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition',
                         facilityId === n.id ? 'border-brand-300 bg-brand-50' : 'border-stone-200/80 bg-white hover:border-brand-200 hover:bg-brand-50/40',
                       )}
-                      onClick={() => {
-                        setFacilityId(n.id);
-                        setFlyTarget({ lon: n.lon, lat: n.lat, zoom: 15, key: n.id });
-                      }}
+                      onClick={() => selectFacility(n.id, { lon: n.lon, lat: n.lat }, true)}
                     >
                       <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-lg bg-sand-100 text-xs font-bold text-stone-600">{i + 1}</span>
                       <span className="min-w-0 flex-1">

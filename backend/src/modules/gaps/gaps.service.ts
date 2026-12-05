@@ -1,3 +1,4 @@
+import { env } from '../../config/env.js';
 import { badRequest } from '../../utils/http-error.js';
 import { computeBarangayAccess } from '../accessibility/accessibility.service.js';
 import { resolveArea } from '../boundaries/boundaries.service.js';
@@ -20,9 +21,9 @@ export async function computeGaps(opts: { area: string; categories?: string[]; w
   const weights: GapWeights = { ...(await getSetting('analysis.gap_weights')), ...opts.weights };
   const thresholds = await getSetting('analysis.gap_thresholds');
 
-  // Sequential on purpose: each call is already a heavy spatial query.
-  const perCategory = [];
-  for (const c of categories) perCategory.push(await computeBarangayAccess(area, c, c.serviceRadiusM));
+  // At most two categories at a time (one with a single-connection database): each is a spatial query, and the rest
+  // of the site keeps its connections.
+  const perCategory = await mapLimit(categories, env.DB_POOL_MAX > 2 ? 2 : 1, (c) => computeBarangayAccess(area, c, c.serviceRadiusM));
 
   const inputs = new Map<string, BarangayInput>();
   perCategory.forEach((rows, i) => {
@@ -58,6 +59,20 @@ export async function computeGaps(opts: { area: string; categories?: string[]; w
     byMunicipality: area.level === 'municipality' ? [] : gapsByMunicipality(rows),
     rows,
   };
+}
+
+/** Maps over items with at most `limit` calls running at once; results keep the input order. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 function summarizeGaps(rows: BarangayGap[], categories: Category[]) {

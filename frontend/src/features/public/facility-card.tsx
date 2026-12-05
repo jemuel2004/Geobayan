@@ -4,7 +4,6 @@ import { BadgeCheck, ExternalLink, MapPin, Navigation, X } from 'lucide-react';
 import { groupIcon } from '@/components/map/groups';
 import { FacilityStatusBadge } from '@/components/ui/badge';
 import { LoadingBlock } from '@/components/ui/feedback';
-import { IconTile } from '@/components/ui/icon-tile';
 import { useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { FacilityDetail } from '@/lib/types';
@@ -17,13 +16,22 @@ export function FacilityCard({ id, scope, onClose, actions }: { id: number; scop
   const f = data?.data;
   return (
     <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-soft animate-fade-in">
-      <div className="flex items-start gap-3 bg-gradient-to-br from-coral-50 to-white p-4">
-        <IconTile icon={f ? groupIcon(f.groupCode) : <MapPin />} accent="coral" solid />
+      <div className="flex items-start gap-3 p-4 pb-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-bold uppercase tracking-wider text-coral-600">{f ? f.categoryName : 'Facility'}</p>
-          <h3 className="mt-0.5 font-display text-[17px] font-semibold leading-snug text-ink">{f ? f.name ?? 'Unnamed facility' : '…'}</h3>
+          <p className="flex items-center gap-1.5 text-[13px] font-medium text-coral-600">
+            <span aria-hidden className="shrink-0 [&_svg]:size-4">
+              {f ? groupIcon(f.groupCode) : <MapPin />}
+            </span>
+            <span className="truncate">{f ? f.categoryName : 'Facility'}</span>
+          </p>
+          <h3 className="mt-1 text-[17px] font-semibold leading-snug text-ink">{f ? f.name ?? 'Unnamed facility' : '…'}</h3>
         </div>
-        <button type="button" onClick={onClose} className="-mr-1 -mt-1 rounded-lg p-1.5 text-stone-400 transition hover:bg-white hover:text-stone-700" aria-label="Close details">
+        <button
+          type="button"
+          onClick={onClose}
+          className="-mr-1.5 -mt-1.5 grid size-10 shrink-0 place-items-center rounded-xl text-stone-400 transition hover:bg-sand-100 hover:text-stone-700"
+          aria-label="Close details"
+        >
           <X className="size-4" />
         </button>
       </div>
@@ -56,13 +64,14 @@ export function FacilityCard({ id, scope, onClose, actions }: { id: number; scop
             </span>
           </p>
           {f.capacity !== null ? <p className="text-stone-600">Capacity: {f.capacity}</p> : null}
+          {/* Google Maps' universal link: opens the app on phones, the website elsewhere (no key needed). */}
           <a
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-100"
-            href={`https://www.openstreetmap.org/directions?to=${f.lat}%2C${f.lon}`}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+            href={`https://www.google.com/maps/dir/?api=1&destination=${f.lat}%2C${f.lon}`}
             target="_blank"
             rel="noreferrer"
           >
-            <Navigation className="size-4" aria-hidden /> Directions <ExternalLink className="size-3.5 opacity-60" aria-hidden />
+            <Navigation className="size-4" aria-hidden /> Directions <ExternalLink className="size-3.5 opacity-70" aria-hidden />
           </a>
           <div className="border-t border-sand-100 pt-2.5 text-xs text-stone-500">
             <p>

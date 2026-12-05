@@ -7,13 +7,26 @@ import { API_URL } from '@/lib/config';
 import { formatNumber } from '@/lib/format';
 import { CLUSTER, INK, OTHER, SERIES } from '@/lib/palette';
 import type { FeatureCollection } from '@/lib/types';
-import { safeRemove, useMap, type CircleColor, type CircleRadius } from './map-view';
+import { LABEL_FONT, safeRemove, useMap, type CircleColor, type CircleRadius } from './map-view';
 
 const SOURCE = 'gb-facilities';
 const L_CLUSTERS = 'facility-clusters';
+const L_COUNTS = 'facility-cluster-counts';
 const L_OTHERS = 'facility-others';
 const L_POINTS = 'facility-points';
-const LAYERS = [L_POINTS, L_OTHERS, L_CLUSTERS] as const;
+const LAYERS = [L_POINTS, L_OTHERS, L_COUNTS, L_CLUSTERS] as const;
+
+/** 1234 -> "1.2k", 12345 -> "12k" (cluster labels stay inside their circle). */
+function abbreviated(count: unknown[]): unknown[] {
+  return [
+    'case',
+    ['>=', count, 10000],
+    ['concat', ['to-string', ['round', ['/', count, 1000]]], 'k'],
+    ['>=', count, 1000],
+    ['concat', ['to-string', ['/', ['round', ['/', count, 100]], 10]], 'k'],
+    ['to-string', count],
+  ];
+}
 
 export interface FacilityLayerProps {
   scope: 'public' | 'admin';
@@ -28,7 +41,8 @@ export interface FacilityLayerProps {
   /** Aggregate points at low zoom (default). Turn off for small single-category layers. */
   cluster?: boolean;
   dataVersion?: number;
-  onSelect?: (id: number) => void;
+  /** A facility was clicked (with its position, for a highlight). */
+  onSelect?: (id: number, point: { lon: number; lat: number }) => void;
   onTruncated?: (truncated: boolean) => void;
 }
 
@@ -91,19 +105,35 @@ export function FacilityLayer(props: FacilityLayerProps) {
     const countExpr = vectorTiles ? ['get', 'count'] : ['get', 'point_count'];
 
     // Always present (empty when not clustering) so delegated event handlers
-    // never reference a missing layer.
+    // never reference a missing layer. Sized to fit their grid cell (32 px on screen), so neighbours do not pile
+    // up into blobs, with the count written inside.
+    const clusterSource = vectorTiles ? { 'source-layer': 'clusters', maxzoom: clusterBelowZoom } : { filter: ['has', 'point_count'] as maplibregl.FilterSpecification };
     map.addLayer({
       id: L_CLUSTERS,
       type: 'circle',
       source: SOURCE,
-      ...(vectorTiles ? { 'source-layer': 'clusters', maxzoom: clusterBelowZoom } : { filter: ['has', 'point_count'] }),
+      ...clusterSource,
       paint: {
         'circle-color': CLUSTER,
-        'circle-opacity': 0.82,
-        'circle-radius': ['step', countExpr, 8, 10, 11, 100, 15, 1000, 20, 10000, 25] as unknown as CircleRadius,
+        'circle-opacity': 0.9,
+        'circle-radius': ['interpolate', ['linear'], ['sqrt', countExpr], 1, 8, 10, 11, 32, 13.5, 100, 15.5] as unknown as CircleRadius,
         'circle-stroke-color': INK.surface,
-        'circle-stroke-width': 2,
+        'circle-stroke-width': 1.5,
       },
+    });
+    map.addLayer({
+      id: L_COUNTS,
+      type: 'symbol',
+      source: SOURCE,
+      ...clusterSource,
+      layout: {
+        'text-field': abbreviated(countExpr) as unknown as maplibregl.ExpressionSpecification,
+        'text-font': LABEL_FONT,
+        'text-size': ['interpolate', ['linear'], ['sqrt', countExpr], 1, 10, 100, 11.5] as unknown as maplibregl.ExpressionSpecification,
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: { 'text-color': '#ffffff' },
     });
     map.addLayer({
       id: L_OTHERS,
@@ -210,10 +240,12 @@ export function FacilityLayer(props: FacilityLayerProps) {
     const onPointClick = (e: maplibregl.MapLayerMouseEvent) => {
       const f = e.features?.[0];
       const id = Number(f?.id ?? (f?.properties as Record<string, unknown> | undefined)?.id);
-      if (id) latest.current.onSelect?.(id);
+      if (!id) return;
+      const c = f?.geometry.type === 'Point' ? (f.geometry.coordinates as [number, number]) : null;
+      latest.current.onSelect?.(id, c ? { lon: c[0], lat: c[1] } : { lon: e.lngLat.lng, lat: e.lngLat.lat });
     };
     const onClusterClick = (e: maplibregl.MapLayerMouseEvent) => {
-      map.easeTo({ center: e.lngLat, zoom: Math.min(map.getZoom() + 2, latest.current.clusterBelowZoom + 0.5) });
+      map.easeTo({ center: e.lngLat, zoom: Math.min(map.getZoom() + 2, latest.current.clusterBelowZoom + 0.5), duration: 700 });
     };
     const pointLayers = [L_POINTS, L_OTHERS];
     for (const l of [...pointLayers, L_CLUSTERS]) {

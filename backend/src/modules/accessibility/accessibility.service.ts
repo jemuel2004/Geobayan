@@ -35,7 +35,8 @@ export interface BarangayAccessRow {
 export async function computeBarangayAccess(area: AreaRef, category: Category, radiusM: number): Promise<BarangayAccessRow[]> {
   const scopeCol = boundaryScopeColumn(area.level);
   const key = `access:${area.psgcCode}:${category.code}:${radiusM}`;
-  return cached(key, 10 * 60_000, async () => {
+  // Hours, not minutes: every import or edit clears the cache (bumpDataVersion) and the radius is part of the key.
+  return cached(key, 6 * 60 * 60_000, async () => {
     const count = await queryOne<{ n: number }>(
       `SELECT count(*) AS n FROM admin_boundaries b WHERE b.level = 'barangay' AND b.${scopeCol} = $1`,
       [area.psgcCode],
@@ -49,30 +50,33 @@ export async function computeBarangayAccess(area: AreaRef, category: Category, r
            FROM admin_boundaries b
           WHERE b.level = 'barangay' AND b.centroid IS NOT NULL AND b.${scopeCol} = $1
        ),
-       fac AS (
-         SELECT f.id, f.geom
-           FROM facilities f
-          WHERE f.category_code = $2 AND ${AVAILABLE}
-            AND f.geom && (SELECT ST_Expand(ST_Extent(centroid)::geometry, $4) FROM area_bgy)
-       ),
-       fac_ratio AS (
-         SELECT fc.id, fc.geom,
+       -- 2SFCA step 1, once per facility (MATERIALIZED: inlined, the planner re-ran it for every barangay-facility
+       -- pair, ~40,000 times for the schools of one region). Each facility's supply is shared among everyone within
+       -- its radius, including barangays outside the study area, so there is no edge effect.
+       fac_ratio AS MATERIALIZED (
+         SELECT f.id, f.geom,
                 1.0 / NULLIF((
                   SELECT sum(COALESCE(ap.population, 0))
                     FROM admin_boundaries b2
                     LEFT JOIN mv_area_population ap ON ap.psgc_code = b2.psgc_code
                    WHERE b2.level = 'barangay'
-                     AND b2.centroid && ST_Expand(fc.geom, $4)
-                     AND ST_DWithin(b2.centroid::geography, fc.geom::geography, $3)
+                     AND b2.centroid && ST_Expand(f.geom, $4)
+                     AND ST_DWithin(b2.centroid::geography, f.geom::geography, $3)
                 ), 0) AS ratio
-           FROM fac fc
+           FROM facilities f
+          WHERE f.category_code = $2 AND ${AVAILABLE}
+            AND f.geom && (SELECT ST_Expand(ST_Extent(centroid)::geometry, $4) FROM area_bgy)
        ),
+       -- 2SFCA step 2: each barangay sums the ratios of the facilities within its radius. Walked from the facilities
+       -- (each one probes the barangay index), never by comparing every facility with every barangay. Any facility
+       -- within reach of the area's barangays lies inside the expanded extent of fac_ratio.
        access AS (
-         SELECT a.psgc_code, count(fr.id)::int AS within_radius, sum(fr.ratio) AS access_ratio
-           FROM area_bgy a
-           JOIN fac_ratio fr ON fr.geom && ST_Expand(a.centroid, $4)
-                            AND ST_DWithin(fr.geom::geography, a.centroid::geography, $3)
-          GROUP BY a.psgc_code
+         SELECT b.psgc_code, count(*)::int AS within_radius, sum(fr.ratio) AS access_ratio
+           FROM fac_ratio fr
+           JOIN admin_boundaries b ON b.level = 'barangay' AND b.centroid IS NOT NULL AND b.${scopeCol} = $1
+                                  AND b.centroid && ST_Expand(fr.geom, $4)
+                                  AND ST_DWithin(b.centroid::geography, fr.geom::geography, $3)
+          GROUP BY b.psgc_code
        ),
        inside AS (
          SELECT f.barangay_psgc AS psgc_code, count(*)::int AS n

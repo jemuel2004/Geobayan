@@ -13,7 +13,6 @@ import { DEFAULT_HIGHLIGHT } from '@/components/map/groups';
 import { ButtonLink } from '@/components/ui/button';
 import { Alert, LoadingBlock } from '@/components/ui/feedback';
 import { Field, Select } from '@/components/ui/field';
-import { IconTile } from '@/components/ui/icon-tile';
 import { InfoTip } from '@/components/ui/info-tip';
 import { FacilityCard } from '@/features/public/facility-card';
 import { qs, useApi } from '@/lib/api';
@@ -44,23 +43,33 @@ export function GisMapView() {
   const params = useSearchParams();
   const initialFacility = Number(params.get('facility')) || null;
   const [facilityId, setFacilityId] = useState<number | null>(initialFacility);
+  const [selectedPoint, setSelectedPoint] = useState<{ lon: number; lat: number } | null>(null);
   const [flyTarget, setFlyTarget] = useState<{ lon: number; lat: number; zoom?: number; key?: number } | null>(null);
   const [truncated, setTruncated] = useState(false);
   const { data: deepFacility } = useApi<{ data: { lat: number; lon: number } }>(initialFacility ? `/facilities/${initialFacility}` : null);
   useEffect(() => {
     if (deepFacility?.data && initialFacility) {
-      setFlyTarget({ lon: Number(deepFacility.data.lon), lat: Number(deepFacility.data.lat), zoom: 16, key: initialFacility });
+      const p = { lon: Number(deepFacility.data.lon), lat: Number(deepFacility.data.lat) };
+      setSelectedPoint(p);
+      setFlyTarget({ ...p, zoom: 16, key: initialFacility });
     }
   }, [deepFacility, initialFacility]);
 
+  // The loaded area can still be the previous one while the next loads: the panel and the camera use only a match.
   const { data: areaData } = useApi<{ data: AreaDetail }>(areaCode ? `/boundaries/${areaCode}` : null);
-  const area = areaCode ? areaData?.data ?? null : null;
+  const loadedArea = areaCode ? areaData?.data ?? null : null;
+  const area = loadedArea && loadedArea.psgcCode === areaCode ? loadedArea : null;
+  const [focus, setFocus] = useState<[number, number, number, number] | null>(null);
+  useEffect(() => {
+    if (!areaCode) setFocus(null);
+    else if (area?.bbox) setFocus(area.bbox);
+  }, [areaCode, area]);
   const boundaryQuery = useMemo(() => {
     if (!areaCode) return { level: 'region' as Level, parent: undefined };
-    if (!area) return null;
-    const next = NEXT_LEVEL[area.level];
-    return next ? { level: next, parent: area.psgcCode } : { level: 'barangay' as Level, parent: area.municipalityPsgc ?? undefined };
-  }, [areaCode, area]);
+    if (!loadedArea) return null;
+    const next = NEXT_LEVEL[loadedArea.level];
+    return next ? { level: next, parent: loadedArea.psgcCode } : { level: 'barangay' as Level, parent: loadedArea.municipalityPsgc ?? undefined };
+  }, [areaCode, loadedArea]);
   const { data: boundaries } = useApi<FeatureCollection<BoundaryProps>>(
     boundaryQuery ? `/boundaries/geojson${qs({ level: boundaryQuery.level, parent: boundaryQuery.parent, categories: category || undefined })}` : null,
   );
@@ -73,10 +82,12 @@ export function GisMapView() {
     // sidebar; this way the map fills the window and the sidebar scrolls on its own.
     <div className="flex flex-1 flex-col lg:h-[calc(100dvh-4rem)] lg:flex-none lg:flex-row">
       <aside className="thin-scroll-light order-2 w-full shrink-0 space-y-4 overflow-y-auto border-r border-stone-200/70 bg-sand-50 p-4 lg:order-1 lg:w-[360px] lg:p-5">
-        <div className="flex items-center gap-3">
-          <IconTile icon={<MapIcon />} accent="leaf" solid />
+        <div className="flex items-center gap-2.5">
+          <MapIcon className="size-6 shrink-0 text-brand-600" aria-hidden />
           <h1 className="text-xl font-semibold text-ink">GIS map</h1>
-          <InfoTip label="About this map">Click an area to drill down. Shows facilities from every dataset, published or not.</InfoTip>
+          <InfoTip label="About this map">
+            Click an area to drill down, or use 3D to raise each area by the chosen measure. Shows facilities from every dataset, published or not.
+          </InfoTip>
         </div>
         <div className="space-y-3 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-soft">
           <Field label="Area">
@@ -100,7 +111,10 @@ export function GisMapView() {
           <FacilityCard
             id={facilityId}
             scope="admin"
-            onClose={() => setFacilityId(null)}
+            onClose={() => {
+              setFacilityId(null);
+              setSelectedPoint(null);
+            }}
             actions={
               <ButtonLink href={`/admin/facilities?edit=${facilityId}`} size="sm" variant="secondary" icon={<Pencil className="size-3.5" />}>
                 Edit facility
@@ -155,10 +169,14 @@ export function GisMapView() {
           vectorTiles={config?.capabilities.vectorTiles ?? false}
           clusterBelowZoom={config?.capabilities.clusterBelowZoom ?? 11}
           dataVersion={config?.dataVersion ?? 0}
-          onFacility={setFacilityId}
+          onFacility={(id, p) => {
+            setFacilityId(id);
+            setSelectedPoint(p);
+          }}
           onTruncated={setTruncated}
           flyTarget={flyTarget}
-          fitAreas={!(initialFacility && !areaCode)}
+          focus={focus}
+          selectedPoint={selectedPoint}
           center={view.center}
           zoom={view.zoom}
         />

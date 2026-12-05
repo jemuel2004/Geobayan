@@ -33,11 +33,12 @@ export default function AreaChoroplethMap({
 
   return (
     <>
-      <MapView authenticated className={className}>
+      <MapView authenticated threeD className={className}>
         <ChoroplethLayer
           id="choropleth"
           data={boundaries}
           fillFor={fillFor}
+          heightFor={m.value}
           selectedCode={selected}
           onSelect={onSelect ? (p) => onSelect(p.psgc_code) : undefined}
           tooltip={(p) => {

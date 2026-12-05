@@ -17,6 +17,19 @@ export function useCategories(publicOnly = false) {
   return { categories: data?.data ?? [], groups: data?.groups ?? [], ...rest };
 }
 
+/** Whether a CSS media query matches (false on the server and before mounting). */
+export function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const update = () => setMatches(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
 export function useDebounced<T>(value: T, delay = 300): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {

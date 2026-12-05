@@ -25,13 +25,16 @@ export default function GapsMap({
     const r = byCode.get(p.psgc_code);
     return r ? NEED_META[r.needClass].color : null;
   }, [byCode]);
+  // 3D: the higher the Underserved Index, the taller the barangay.
+  const heightFor = useCallback((p: BoundaryProps) => byCode.get(p.psgc_code)?.index ?? null, [byCode]);
   return (
     <>
-      <MapView authenticated className="h-[460px] w-full">
+      <MapView authenticated threeD className="h-[460px] w-full">
         <ChoroplethLayer
           id="gap-areas"
           data={boundaries}
           fillFor={fillFor}
+          heightFor={heightFor}
           fillOpacity={0.62}
           selectedCode={selected}
           onSelect={(p) => onSelect(p.psgc_code)}
