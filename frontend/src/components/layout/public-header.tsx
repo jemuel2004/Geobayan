@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, ViewTransition } from 'react';
 import { useScrolledPast } from '@/components/decor/scroll-progress';
 import { ButtonLink } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
@@ -38,7 +38,7 @@ export function PublicHeader() {
   return (
     <header
       className={clsx(
-        'no-print fixed inset-x-0 top-0 z-50 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] transition-[background-color,border-color,height] duration-300',
+        'gb-vt-public-header no-print fixed inset-x-0 top-0 z-50 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] transition-[background-color,border-color,height] duration-300',
         dark ? 'h-20 border-b border-transparent bg-transparent' : 'h-16 border-b border-sand-200 bg-plane/95 backdrop-blur-md',
       )}
     >
@@ -61,7 +61,12 @@ export function PublicHeader() {
                 )}
               >
                 {item.label}
-                {active ? <span aria-hidden className={clsx('absolute inset-x-3 -bottom-px h-0.5 rounded-full', dark ? 'bg-sun-300' : 'bg-brand-600')} /> : null}
+                {/* The underline glides to the new page's item on navigation. */}
+                {active ? (
+                  <ViewTransition name="gb-public-nav" share="gb-underline" default="none">
+                    <span aria-hidden className={clsx('absolute inset-x-3 -bottom-px h-0.5 rounded-full', dark ? 'bg-sun-300' : 'bg-brand-600')} />
+                  </ViewTransition>
+                ) : null}
               </Link>
             );
           })}
@@ -97,6 +102,7 @@ export function PublicHeader() {
               key={item.href}
               href={item.href}
               aria-current={isActive(item.href) ? 'page' : undefined}
+              onClick={() => setOpen(false)}
               className={clsx(
                 'block rounded-lg px-4 py-3 text-base font-semibold',
                 isActive(item.href) ? 'bg-brand-50 text-brand-800' : 'text-stone-700 hover:bg-sand-50',

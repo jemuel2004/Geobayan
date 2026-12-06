@@ -8,13 +8,21 @@ interface Toast {
   id: number;
   tone: 'success' | 'error';
   message: string;
+  /** Playing its exit animation (globals.css .gb-toast[data-leaving]); removed right after. */
+  leaving?: boolean;
 }
+
+/** Length of the exit animation. */
+const EXIT_MS = 180;
 
 const ToastContext = createContext<{ notify: (message: string, tone?: Toast['tone']) => void } | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const dismiss = useCallback((id: number) => {
+    setToasts((t) => t.map((x) => (x.id === id ? { ...x, leaving: true } : x)));
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), EXIT_MS);
+  }, []);
   const notify = useCallback(
     (message: string, tone: Toast['tone'] = 'success') => {
       const id = Date.now() + Math.random();
@@ -30,8 +38,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
+            data-leaving={t.leaving || undefined}
             className={clsx(
-              'pointer-events-auto flex items-start gap-2 rounded-lg border bg-white px-3 py-2.5 text-sm shadow-lg',
+              'gb-toast pointer-events-auto flex items-start gap-2 rounded-lg border bg-white px-3 py-2.5 text-sm shadow-lg',
               t.tone === 'success' ? 'border-green-200' : 'border-red-200',
             )}
           >

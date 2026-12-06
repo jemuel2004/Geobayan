@@ -21,6 +21,8 @@ export function ChartFrame({
   className?: string;
 }) {
   const [view, setView] = useState<'chart' | 'table'>('chart');
+  // Fade only on a switch, not when the card first appears.
+  const [switched, setSwitched] = useState(false);
   return (
     <Card className={className}>
       <CardHeader
@@ -34,7 +36,10 @@ export function ChartFrame({
                 <Segmented
                   ariaLabel="View"
                   value={view}
-                  onChange={setView}
+                  onChange={(v) => {
+                    setView(v);
+                    setSwitched(true);
+                  }}
                   options={[
                     { value: 'chart', label: 'Chart' },
                     { value: 'table', label: 'Table' },
@@ -45,7 +50,12 @@ export function ChartFrame({
           </>
         }
       />
-      <CardBody>{view === 'chart' || !table ? children : table}</CardBody>
+      <CardBody>
+        {/* Switching between the chart and its table fades the new view in. */}
+        <div key={view} className={switched ? 'animate-fade-in' : undefined}>
+          {view === 'chart' || !table ? children : table}
+        </div>
+      </CardBody>
     </Card>
   );
 }

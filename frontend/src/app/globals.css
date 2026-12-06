@@ -85,7 +85,15 @@
   --animate-ping-slow: ping-slow 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
   --animate-fade-in: fade-in 0.5s ease-out both;
   --animate-progress: progress-slide 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  /* Menus drop open from their button (pair with an origin-* utility). */
+  --animate-menu-in: menu-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+  }
   @keyframes progress-slide {
     from {
       transform: translateX(-100%);
@@ -127,6 +135,9 @@
 
 :root {
   color-scheme: light;
+  /* Motion: settle quickly, never bounce. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 html {
@@ -283,6 +294,249 @@ h3,
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * Page transitions (browser View Transitions through React's <ViewTransition>; see
+ * components/motion/page-transition.tsx). The old view leaves fast, the new one arrives gently; only opacity and short
+ * moves. Browsers without view transitions swap pages instantly.
+ * ------------------------------------------------------------------------- */
+
+/* Clicks reach the live page while a transition plays. */
+::view-transition {
+  pointer-events: none;
+}
+/* Everything without a transition of its own (backgrounds, the sidebar's labels) cross-fades quickly. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+/* Page content: out in a blink, in with a short rise. */
+::view-transition-old(.gb-page-exit) {
+  animation: 140ms ease-in both gb-vt-fade-out;
+}
+::view-transition-new(.gb-page-enter) {
+  animation:
+    240ms ease-out 80ms both gb-vt-fade-in,
+    420ms var(--ease-out-soft) both gb-vt-rise;
+}
+/* Settings: only the open section changes. */
+::view-transition-old(.gb-section-exit) {
+  animation: 120ms ease-in both gb-vt-fade-out;
+}
+::view-transition-new(.gb-section-enter) {
+  animation:
+    220ms ease-out 60ms both gb-vt-fade-in,
+    360ms var(--ease-out-soft) both gb-vt-rise;
+}
+
+/* Signing in: the form steps back, then the dashboard rises into the space the panel opens up. */
+::view-transition-old(.gb-signin-exit) {
+  animation: 220ms ease-in both gb-vt-recede;
+}
+::view-transition-new(.gb-signin-enter) {
+  animation:
+    320ms ease-out 220ms both gb-vt-fade-in,
+    640ms var(--ease-out-soft) 140ms both gb-vt-rise-far;
+}
+
+/* The sign-in page's dark panel becomes the admin sidebar (and the sidebar becomes the panel again on sign-out). The
+   box changes width on a solid background while its text gives way to the menu; both pictures keep their natural size,
+   anchored top left, so no text is ever stretched. */
+::view-transition-group(.gb-morph) {
+  z-index: 60;
+  overflow: clip;
+  background: var(--color-brand-950);
+  animation-duration: 600ms;
+  animation-timing-function: var(--ease-drawer);
+}
+::view-transition-old(.gb-morph),
+::view-transition-new(.gb-morph) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+::view-transition-old(.gb-morph) {
+  animation: 160ms ease-out both gb-vt-fade-out;
+}
+::view-transition-new(.gb-morph) {
+  animation: 300ms ease-out 260ms both gb-vt-fade-in;
+}
+
+/* The current-page marker glides from the old menu item to the new one. */
+::view-transition-group(.gb-pill),
+::view-transition-group(.gb-underline) {
+  z-index: 70;
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease-drawer);
+}
+::view-transition-old(.gb-underline),
+::view-transition-new(.gb-underline) {
+  height: 100%;
+}
+
+/* The headers stay above the moving page and cross-fade their own changes; one that appears or leaves fades. */
+.gb-vt-public-header {
+  view-transition-name: gb-public-header;
+}
+.gb-vt-admin-header {
+  view-transition-name: gb-admin-header;
+}
+::view-transition-group(gb-public-header),
+::view-transition-group(gb-admin-header) {
+  z-index: 50;
+}
+::view-transition-new(gb-public-header):only-child,
+::view-transition-new(gb-admin-header):only-child {
+  animation: 260ms ease-out 120ms both gb-vt-fade-in;
+}
+::view-transition-old(gb-public-header):only-child,
+::view-transition-old(gb-admin-header):only-child {
+  animation: 140ms ease-in both gb-vt-fade-out;
+}
+
+@keyframes gb-vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes gb-vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes gb-vt-rise {
+  from {
+    transform: translateY(8px);
+  }
+}
+@keyframes gb-vt-rise-far {
+  from {
+    transform: translateY(18px);
+  }
+}
+@keyframes gb-vt-recede {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Entrances and feedback inside a page
+ * ------------------------------------------------------------------------- */
+
+/* One element rising into place; --i staggers a group (55ms apart). Fill "backwards": no transform is left behind. */
+.gb-rise {
+  animation: gb-rise 560ms var(--ease-out-soft) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms + 60ms);
+}
+/* Every child of a grid rising in turn; --stagger-base delays the whole group. */
+.gb-stagger > * {
+  animation: gb-rise 560ms var(--ease-out-soft) backwards;
+  animation-delay: var(--stagger-base, 0ms);
+}
+.gb-stagger > :nth-child(2) {
+  animation-delay: calc(var(--stagger-base, 0ms) + 60ms);
+}
+.gb-stagger > :nth-child(3) {
+  animation-delay: calc(var(--stagger-base, 0ms) + 120ms);
+}
+.gb-stagger > :nth-child(4) {
+  animation-delay: calc(var(--stagger-base, 0ms) + 180ms);
+}
+.gb-stagger > :nth-child(n + 5) {
+  animation-delay: calc(var(--stagger-base, 0ms) + 240ms);
+}
+@keyframes gb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Bars reveal from their baseline, once, when they first appear. */
+.gb-wipe {
+  animation: gb-wipe 900ms var(--ease-out-soft) backwards;
+}
+@keyframes gb-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* A wrong password: a short, gentle head-shake. */
+.gb-shake {
+  animation: gb-shake 440ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes gb-shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(3px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-6px);
+  }
+  40%,
+  60% {
+    transform: translateX(6px);
+  }
+}
+
+/* Success: the ring and the tick draw themselves (paths use pathLength="1"). */
+.gb-check circle,
+.gb-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: gb-draw 460ms var(--ease-out-soft) forwards;
+}
+.gb-check path {
+  animation-delay: 200ms;
+}
+@keyframes gb-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.gb-pop {
+  animation: gb-pop 380ms var(--ease-out-soft) backwards;
+}
+@keyframes gb-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+/* Toasts slide up into the corner and step aside when they go. */
+.gb-toast {
+  animation: gb-toast-in 300ms var(--ease-out-soft) backwards;
+}
+.gb-toast[data-leaving] {
+  animation: gb-toast-out 180ms ease-in forwards;
+}
+@keyframes gb-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@keyframes gb-toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -300,8 +554,28 @@ h3,
   .animate-float,
   .animate-float-slow,
   .animate-ping-slow,
-  .animate-progress {
+  .animate-progress,
+  .animate-menu-in,
+  .animate-fade-in,
+  .gb-rise,
+  .gb-stagger > *,
+  .gb-wipe,
+  .gb-shake,
+  .gb-pop,
+  .gb-toast,
+  .gb-toast[data-leaving] {
     animation: none;
+  }
+  .gb-check circle,
+  .gb-check path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }
 
@@ -315,10 +589,33 @@ h3,
   scrollbar-color: var(--color-sand-300) transparent;
 }
 
-/* Native <dialog> */
+/* Native <dialog>: the backdrop fades in and the box rises into place as it opens. */
 dialog.gb-dialog::backdrop {
   background: rgb(6 31 36 / 0.5);
   backdrop-filter: blur(3px);
+}
+dialog.gb-dialog[open] {
+  animation: gb-dialog-in 280ms var(--ease-out-soft);
+}
+dialog.gb-dialog[open]::backdrop {
+  animation: gb-backdrop-in 220ms ease-out;
+}
+@keyframes gb-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@keyframes gb-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.gb-dialog[open],
+  dialog.gb-dialog[open]::backdrop {
+    animation: none;
+  }
 }
 
 /* MapLibre popup tweaks */

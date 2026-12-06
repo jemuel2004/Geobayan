@@ -49,9 +49,12 @@ export function CountUp({
       return;
     }
     let frame = 0;
-    const start = performance.now();
+    // Timed on the frames' own clock: the first frame starts the count. A start taken from performance.now() can lie
+    // after a frame's timestamp, and a negative progress would show a negative number for a frame.
+    let start: number | null = null;
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
+      if (start === null) start = now;
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
       const eased = 1 - (1 - t) ** 3;
       const current = from + (value - from) * eased;
       shown.current = current;

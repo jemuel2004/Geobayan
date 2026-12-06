@@ -3,8 +3,9 @@
 import clsx from 'clsx';
 import { ChevronRight, Database, FileUp, Target } from 'lucide-react';
 import Link from 'next/link';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { AreaPicker } from '@/components/area-picker';
+import { CountUp } from '@/components/motion/count-up';
 import { BarListChart } from '@/components/charts/bar-list-chart';
 import { ChartFrame } from '@/components/charts/chart-frame';
 import { ButtonLink } from '@/components/ui/button';
@@ -118,15 +119,20 @@ export function DashboardView() {
       {o && t ? (
         <div className={clsx('space-y-6 sm:space-y-8', isValidating && 'is-refreshing')}>
           {/* -------------------------------------------------- key figures */}
-          <section aria-label="Key figures" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <Kpi label="Facilities" value={formatCompact(t.facilities)} note={`${formatPercent(t.facilities ? t.verified / t.facilities : null, 0)} field-verified`} />
-            <Kpi label="Barangays" value={formatCompact(t.barangays)} note={`${formatNumber(t.municipalities)} cities and municipalities`} />
-            <Kpi label="Population" value={formatCompact(t.population)} note={t.censusYear ? `${t.censusYear} census` : 'No census loaded'} />
-            <Kpi label="Datasets" value={formatNumber(o.datasets?.total)} note={`${formatNumber(o.datasets?.published)} published`} />
+          {/* The figures count up and the cards rise in turn when the data first arrives (globals.css .gb-stagger). */}
+          <section aria-label="Key figures" className="gb-stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <Kpi
+              label="Facilities"
+              value={<CountUp value={t.facilities} format={formatCompact} />}
+              note={`${formatPercent(t.facilities ? t.verified / t.facilities : null, 0)} field-verified`}
+            />
+            <Kpi label="Barangays" value={<CountUp value={t.barangays} format={formatCompact} />} note={`${formatNumber(t.municipalities)} cities and municipalities`} />
+            <Kpi label="Population" value={<CountUp value={t.population} format={formatCompact} />} note={t.censusYear ? `${t.censusYear} census` : 'No census loaded'} />
+            <Kpi label="Datasets" value={<CountUp value={o.datasets?.total} />} note={`${formatNumber(o.datasets?.published)} published`} />
           </section>
 
           {/* --------------------------------------------------- work queue */}
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="gb-stagger grid gap-4 lg:grid-cols-3" style={{ '--stagger-base': '180ms' } as CSSProperties}>
             <Card className="h-full">
               <CardHeader title="Needs attention" subtitle="Records to check or complete" />
               <CardBody className="space-y-1">
@@ -145,7 +151,7 @@ export function DashboardView() {
               <CardBody>
                 {o.byStatus.length ? (
                   <>
-                    <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-sand-100" role="img" aria-label="Share of facilities by operational status">
+                    <div className="gb-wipe flex h-3 gap-0.5 overflow-hidden rounded-full bg-sand-100" role="img" aria-label="Share of facilities by operational status">
                       {o.byStatus.map((s) => (
                         <span
                           key={s.status}
@@ -202,7 +208,7 @@ export function DashboardView() {
           </div>
 
           {/* ------------------------------------------------------ analysis */}
-          <div className="grid items-start gap-4 xl:grid-cols-2">
+          <div className="gb-stagger grid items-start gap-4 xl:grid-cols-2" style={{ '--stagger-base': '320ms' } as CSSProperties}>
             <ChartFrame
               title={
                 <span className="inline-flex items-center gap-2">

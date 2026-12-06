@@ -6,10 +6,16 @@ import type { Role, User } from './types';
 
 const RANK: Record<Role, number> = { viewer: 1, planner: 2, admin: 3 };
 
+/** True when this user has at least this role. */
+export function hasRole(user: User | null, role: Role): boolean {
+  return user ? RANK[user.role] >= RANK[role] : false;
+}
+
 interface AuthState {
   user: User | null;
   status: 'loading' | 'authenticated' | 'anonymous';
-  login: (email: string, password: string) => Promise<void>;
+  /** Signs in and returns the signed-in user. */
+  login: (email: string, password: string) => Promise<User>;
   logout: () => void;
   /** Replaces the signed-in user after a profile change (name, picture). */
   updateUser: (user: User) => void;
@@ -53,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(r.token);
     setUser(r.user);
     setStatus('authenticated');
+    return r.user;
   }, []);
 
   const logout = useCallback(() => {
@@ -64,8 +71,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateUser = useCallback((next: User) => setUser(next), []);
 
   const value = useMemo<AuthState>(
-    () => ({ user, status, login, logout, updateUser, can: (role) => (user ? RANK[user.role] >= RANK[role] : false) }),
+    () => ({ user, status, login, logout, updateUser, can: (role) => hasRole(user, role) }),
     [user, status, login, logout, updateUser],
+  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+/**
+ * While `user` is set, the components inside keep seeing that user as signed in, whatever the session now says. The
+ * admin portal wraps its pages in this while signing out, so they do not redraw as "signed out" (missing buttons,
+ * "admins only" notes) in the frames the sign-out animation shows; the portal unmounts a moment later. The session
+ * itself (token, API access) is already gone. Always renders the provider, so the pages never remount.
+ */
+export function AuthSnapshot({ user, children }: { user: User | null; children: ReactNode }) {
+  const live = useAuth();
+  const value = useMemo<AuthState>(
+    () => (user ? { ...live, user, status: 'authenticated', can: (role) => hasRole(user, role) } : live),
+    [live, user],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { ChevronRight, Settings as SettingsIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, ViewTransition, type ReactNode } from 'react';
 import { IconTile } from '@/components/ui/icon-tile';
 import { PageHeader } from '@/components/ui/page-header';
 import { useAuth } from '@/lib/auth';
@@ -103,9 +103,10 @@ export function SettingsShell({ children }: { children: ReactNode }) {
               {active.label}
             </h2>
           ) : null}
-          <div key={pathname} className="animate-fade-in">
-            {children}
-          </div>
+          {/* Only the open section changes (globals.css .gb-section-*); the menu beside it stays put. */}
+          <ViewTransition key={pathname} enter="gb-section-enter" exit="gb-section-exit" default="none">
+            <div>{children}</div>
+          </ViewTransition>
         </section>
       </div>
     </div>

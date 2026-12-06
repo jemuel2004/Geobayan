@@ -60,7 +60,8 @@ export function BarListChart({
     );
   };
   return (
-    <div ref={box} style={{ height }} className="w-full">
+    // gb-wipe: the bars grow out from their baseline once, when the chart first appears.
+    <div ref={box} style={{ height }} className="gb-wipe w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: labels ? 56 : 16, bottom: 0, left: 0 }} barCategoryGap={8}>
           <CartesianGrid horizontal={false} stroke={INK.grid} strokeWidth={1} />
