@@ -2,7 +2,7 @@
 
 import clsx from 'clsx';
 import { useCallback, useMemo, useState } from 'react';
-import { classify, colorFor, legendFor } from '@/lib/classify';
+import { classify, colorFor, legendDigits, legendFor } from '@/lib/classify';
 import { formatNumber } from '@/lib/format';
 import { CLUSTER, OTHER } from '@/lib/palette';
 import type { BoundaryProps, FeatureCollection, Group } from '@/lib/types';
@@ -32,6 +32,8 @@ export type AreaMetric = keyof typeof AREA_METRICS;
 export interface AreaFacilityMapProps {
   scope: 'public' | 'admin';
   metric: AreaMetric;
+  /** Names the shading in the legend and tooltips, e.g. when it counts only some facilities (default: the metric's). */
+  metricLabel?: string;
   boundaries: FeatureCollection<BoundaryProps> | undefined;
   selectedArea: string | null;
   onAreaClick: (code: string) => void;
@@ -73,21 +75,23 @@ export interface AreaFacilityMapProps {
 export default function AreaFacilityMap(props: AreaFacilityMapProps) {
   const { boundaries, metric } = props;
   const m = AREA_METRICS[metric];
+  const metricLabel = props.metricLabel ?? m.label;
   const classes = useMemo(
     () => classify((boundaries?.features ?? []).map((f) => m.value(f.properties)).filter((v): v is number => v !== null)),
     [boundaries, m],
   );
   const fillFor = useCallback((p: BoundaryProps) => colorFor(m.value(p), classes), [m, classes]);
-  const areaLegend = useMemo(() => legendFor(classes, (n) => formatNumber(n, m.digits)), [classes, m]);
+  const digits = useMemo(() => legendDigits(classes, m.digits), [classes, m]);
+  const areaLegend = useMemo(() => legendFor(classes, (n) => formatNumber(n, digits)), [classes, digits]);
   // Below 1024px the two legends would cover half the map: they fold behind a "Legend" button.
   const [legendOpen, setLegendOpen] = useState(false);
 
+  const coloredGroups = props.highlight
+    .map((code) => (code ? props.groups.find((g) => g.code === code) : undefined))
+    .filter((g): g is Group => Boolean(g));
   const facilityLegend = [
-    ...props.highlight
-      .map((code) => (code ? props.groups.find((g) => g.code === code) : undefined))
-      .filter((g): g is Group => Boolean(g))
-      .map((g) => ({ label: g.name, color: groupColor(g.code, props.highlight) })),
-    ...(props.showOthers ? [{ label: 'Other facilities', color: OTHER }] : []),
+    ...coloredGroups.map((g) => ({ label: g.name, color: groupColor(g.code, props.highlight) })),
+    ...(props.showOthers ? [{ label: coloredGroups.length ? 'Other facilities' : 'All facilities', color: OTHER }] : []),
     { label: 'Group of facilities (zoom in)', color: CLUSTER },
   ];
 
@@ -119,7 +123,7 @@ export default function AreaFacilityMap(props: AreaFacilityMapProps) {
         }}
         tooltip={(p) => {
           const v = m.value(p);
-          return `${p.name} · ${m.label}: ${v === null ? 'no data' : formatNumber(v, m.digits)}`;
+          return `${p.name} · ${metricLabel}: ${v === null ? 'no data' : formatNumber(v, digits)}`;
         }}
       />
       <FacilityLayer
@@ -140,7 +144,7 @@ export default function AreaFacilityMap(props: AreaFacilityMapProps) {
       <MapOverlay position={props.legendPosition ?? 'bottom-left'} className={props.legendHiddenOnPhone ? 'max-lg:hidden' : undefined}>
         <div id="map-legends" className={clsx('flex flex-col gap-2', !legendOpen && 'max-lg:hidden')}>
           <MapLegend title="Facilities" items={facilityLegend} />
-          <MapLegend title={m.label} items={areaLegend} note="Shading compares the areas shown (quantile classes)." />
+          <MapLegend title={metricLabel} items={areaLegend} note="Shading compares the areas shown (quantile classes)." />
         </div>
         <button
           type="button"

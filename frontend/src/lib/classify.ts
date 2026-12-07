@@ -36,6 +36,19 @@ export function colorFor(value: number | null, c: Classification): string | null
   return c.colors[i]!;
 }
 
+/**
+ * Fewest decimals, from `min` up, that keep the class limits apart and above zero, so small values (a few hospitals
+ * per 10,000 people) never read "0.1 to under 0.1" or "Under 0".
+ */
+export function legendDigits(c: Classification, min: number, extra = 3): number {
+  const limits = c.breaks.length ? c.breaks : c.min === null || c.max === null ? [] : [...new Set([c.min, c.max])];
+  for (let d = min; d < min + extra; d += 1) {
+    const shown = limits.map((v) => v.toFixed(d));
+    if (new Set(shown).size === shown.length && limits.every((v, i) => v <= 0 || Number(shown[i]) > 0)) return d;
+  }
+  return min + extra;
+}
+
 export function legendFor(c: Classification, format: (n: number) => string, noDataLabel = 'No data') {
   if (c.min === null || c.max === null) return [];
   const items =

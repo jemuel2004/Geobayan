@@ -1,36 +1,65 @@
 'use client';
 
 import clsx from 'clsx';
+import { Check } from 'lucide-react';
 import { Checkbox } from '@/components/ui/field';
 import type { Group } from '@/lib/types';
 import { groupColor, groupIcon, MAX_HIGHLIGHT, toggleHighlight } from './groups';
 
 /**
- * Lets the user pick up to three facility groups to color on the map (the
- * colorblind-safe limit for maps); other groups can be shown in gray.
+ * The facility groups as toggles, up to three at once (the colorblind-safe limit for colors on a map).
+ *  - "highlight": the picked groups are colored; the other facilities can stay on the map in gray.
+ *  - "filter": only the picked groups are on the map; with none picked, every facility is.
  */
 export function GroupHighlighter({
   groups,
   highlight,
   onHighlight,
-  showOthers,
+  mode = 'highlight',
+  showOthers = true,
   onShowOthers,
 }: {
   groups: Group[];
   highlight: (string | null)[];
   onHighlight: (next: (string | null)[]) => void;
-  showOthers: boolean;
-  onShowOthers: (v: boolean) => void;
+  mode?: 'highlight' | 'filter';
+  showOthers?: boolean;
+  onShowOthers?: (v: boolean) => void;
 }) {
   const active = highlight.filter(Boolean).length;
+  const filter = mode === 'filter';
   return (
     <div className="space-y-3">
-      <p className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-semibold text-ink">Highlight on map</span>
-        <span className="text-xs text-stone-400">
-          {active} of {MAX_HIGHLIGHT}
-        </span>
-      </p>
+      {filter ? (
+        <div>
+          <p className="flex min-h-8 items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-ink">Show on map</span>
+            {active ? (
+              <button
+                type="button"
+                onClick={() => onHighlight(highlight.map(() => null))}
+                className="-mr-2 rounded-lg px-2 py-1 text-[13px] font-semibold text-brand-700 transition hover:bg-brand-50"
+              >
+                Show all
+              </button>
+            ) : null}
+          </p>
+          <p className="text-[13px] text-stone-500">
+            {!active
+              ? `All facilities are on the map. Pick up to ${MAX_HIGHLIGHT} types to see only those.`
+              : active === 1
+                ? 'Only the type you picked is on the map.'
+                : `Only the types you picked are on the map${active >= MAX_HIGHLIGHT ? ` (${MAX_HIGHLIGHT} at most)` : ''}.`}
+          </p>
+        </div>
+      ) : (
+        <p className="flex items-baseline justify-between gap-2">
+          <span className="text-sm font-semibold text-ink">Highlight on map</span>
+          <span className="text-xs text-stone-400">
+            {active} of {MAX_HIGHLIGHT}
+          </span>
+        </p>
+      )}
       <ul className="grid grid-cols-1 gap-1">
         {groups.map((g) => {
           const on = highlight.includes(g.code);
@@ -58,12 +87,15 @@ export function GroupHighlighter({
                   {groupIcon(g.code)}
                 </span>
                 <span className="flex-1 truncate">{g.name}</span>
+                {on ? <Check className="mr-1 size-4 shrink-0 text-stone-500 animate-fade-in" aria-hidden /> : null}
               </button>
             </li>
           );
         })}
       </ul>
-      <Checkbox label="Show other facilities in gray" checked={showOthers} onChange={(e) => onShowOthers(e.target.checked)} className="pl-1 text-[13px]" />
+      {!filter && onShowOthers ? (
+        <Checkbox label="Show other facilities in gray" checked={showOthers} onChange={(e) => onShowOthers(e.target.checked)} className="pl-1 text-[13px]" />
+      ) : null}
     </div>
   );
 }

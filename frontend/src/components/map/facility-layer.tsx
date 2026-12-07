@@ -76,20 +76,19 @@ export function FacilityLayer(props: FacilityLayerProps) {
   const categoriesKey = (categories ?? []).join(',');
   const highlightKey = highlightGroups.map((g) => g ?? '').join(',');
   const prefix = scope === 'public' ? '/public' : '';
+  const tileUrl = `${API_URL}${prefix}/tiles/facilities/{z}/{x}/{y}.pbf${qs({
+    categories: categoriesKey ? categoriesKey.split(',') : undefined,
+    points: cluster ? undefined : 1,
+    v: dataVersion,
+  })}`;
+  const tileUrlRef = useRef(tileUrl);
+  tileUrlRef.current = tileUrl;
 
-  // Source + layers
+  // Source + layers. A new filter or data version does not rebuild them (see below), so nothing blinks.
   useEffect(() => {
-    const cats = categoriesKey ? categoriesKey.split(',') : undefined;
     const { highlightGroups: groups, showOthers: others } = latest.current;
     if (vectorTiles) {
-      map.addSource(SOURCE, {
-        type: 'vector',
-        tiles: [
-          `${API_URL}${prefix}/tiles/facilities/{z}/{x}/{y}.pbf${qs({ categories: cats, points: cluster ? undefined : 1, v: dataVersion })}`,
-        ],
-        minzoom: 0,
-        maxzoom: 16,
-      });
+      map.addSource(SOURCE, { type: 'vector', tiles: [tileUrlRef.current], minzoom: 0, maxzoom: 16 });
     } else {
       map.addSource(SOURCE, {
         type: 'geojson',
@@ -165,7 +164,25 @@ export function FacilityLayer(props: FacilityLayerProps) {
       },
     });
     return () => safeRemove(map, LAYERS, SOURCE);
-  }, [map, vectorTiles, categoriesKey, dataVersion, clusterBelowZoom, prefix, cluster]);
+  }, [map, vectorTiles, clusterBelowZoom, prefix, cluster]);
+
+  // Another filter or data version: the tiles in view reload in place, the old ones staying until the new arrive.
+  // Set after the next frame: a restyle (as when the colors change with the filter) pauses the source until then,
+  // and MapLibre drops a reload asked for while it is paused.
+  useEffect(() => {
+    if (!vectorTiles) return;
+    const current = () => map.getSource(SOURCE) as maplibregl.VectorTileSource | undefined;
+    if (current()?.tiles?.[0] === tileUrl) return;
+    const apply = () => {
+      const source = current();
+      if (source && source.tiles?.[0] !== tileUrl) source.setTiles([tileUrl]);
+    };
+    map.once('render', apply);
+    map.triggerRepaint();
+    return () => {
+      map.off('render', apply);
+    };
+  }, [map, vectorTiles, tileUrl]);
 
   // Restyle when the highlighted groups change (no reload).
   useEffect(() => {

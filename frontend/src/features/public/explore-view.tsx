@@ -7,7 +7,6 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CategorySelect } from '@/components/category-select';
 import { GroupHighlighter } from '@/components/map/group-highlighter';
-import { DEFAULT_HIGHLIGHT } from '@/components/map/groups';
 import { Button } from '@/components/ui/button';
 import { Alert, LoadingBlock } from '@/components/ui/feedback';
 import { Segmented } from '@/components/ui/segmented';
@@ -15,7 +14,7 @@ import { qs, useApi } from '@/lib/api';
 import { PH_VIEW } from '@/lib/config';
 import { formatDistance, formatNumber, LEVEL_LABEL } from '@/lib/format';
 import { settingValue, useCategories, useDebounced, useMediaQuery, usePublicConfig } from '@/lib/hooks';
-import type { AreaDetail, AreaOption, BoundaryProps, FacilityDetail, FeatureCollection, Level } from '@/lib/types';
+import type { AreaDetail, AreaOption, BoundaryProps, FacilityDetail, FeatureCollection, Group, Level } from '@/lib/types';
 import { FacilityCard } from './facility-card';
 
 const AreaFacilityMap = dynamic(() => import('@/components/map/area-facility-map'), {
@@ -74,11 +73,8 @@ export function ExploreView() {
   // Deep links from the home page: ?area=, ?facility=, ?q=, ?highlight=
   const initialFacility = Number(params.get('facility')) || null;
   const [tab, setTab] = useState<'layers' | 'nearby'>('layers');
-  const [highlight, setHighlight] = useState<(string | null)[]>(() => {
-    const h = params.get('highlight');
-    return h ? [h, null, null] : DEFAULT_HIGHLIGHT;
-  });
-  const [showOthers, setShowOthers] = useState(true);
+  // The facility types picked in the Layers tab (a slot keeps its color). None picked: every facility is shown.
+  const [highlight, setHighlight] = useState<(string | null)[]>(() => [params.get('highlight') || null, null, null]);
   const [areaCode, setAreaCode] = useState<string | null>(() => params.get('area'));
   const [facilityId, setFacilityId] = useState<number | null>(initialFacility);
   const [selectedPoint, setSelectedPoint] = useState<Point | null>(null);
@@ -94,6 +90,21 @@ export function ExploreView() {
   const q = useDebounced(search.trim(), 300);
   const inputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+
+  // Only the picked types are on the map, in the shading and in the area's counts (undefined = all facilities).
+  const typeGroups = useMemo(() => groups.filter((g) => categories.some((c) => c.groupCode === g.code)), [groups, categories]);
+  const picked = useMemo(
+    () => highlight.map((code) => typeGroups.find((g) => g.code === code)).filter((g): g is Group => Boolean(g)),
+    [highlight, typeGroups],
+  );
+  const pickedCategories = useMemo(() => {
+    if (!picked.length) return undefined;
+    const codes = new Set(picked.map((g) => g.code));
+    return categories.filter((c) => codes.has(c.groupCode)).map((c) => c.code);
+  }, [picked, categories]);
+  const pickedNames = new Intl.ListFormat('en', { type: 'conjunction' }).format(picked.map((g) => g.name));
+  const shadingLabel =
+    picked.length === 1 ? `${picked[0]!.name} facilities per 10,000 people` : picked.length ? 'Selected facilities per 10,000 people' : undefined;
 
   const { data: deepFacility } = useApi<{ data: { lat: number; lon: number } }>(initialFacility ? `/public/facilities/${initialFacility}` : null);
   useEffect(() => {
@@ -124,7 +135,9 @@ export function ExploreView() {
     return { level: 'barangay' as Level, parent: loadedArea.municipalityPsgc ?? loadedArea.parentPsgc ?? undefined };
   }, [areaCode, loadedArea]);
   const { data: boundaries } = useApi<FeatureCollection<BoundaryProps>>(
-    boundaryQuery ? `/public/boundaries/geojson${qs({ level: boundaryQuery.level, parent: boundaryQuery.parent })}` : null,
+    boundaryQuery
+      ? `/public/boundaries/geojson${qs({ level: boundaryQuery.level, parent: boundaryQuery.parent, categories: pickedCategories })}`
+      : null,
   );
 
   const { data: nearest, isLoading: nearestLoading } = useApi<{ data: NearestItem[] }>(
@@ -216,7 +229,8 @@ export function ExploreView() {
         area.municipalityPsgc && area.municipalityPsgc !== area.psgcCode ? { code: area.municipalityPsgc, name: area.municipalityName } : null,
       ].filter((x): x is { code: string; name: string | null } => Boolean(x))
     : [];
-  const facilitiesInArea = area?.facilityCounts.reduce((s, c) => s + c.count, 0) ?? null;
+  const counted = pickedCategories ? new Set(pickedCategories) : null;
+  const facilitiesInArea = area ? area.facilityCounts.reduce((s, c) => (!counted || counted.has(c.categoryCode) ? s + c.count : s), 0) : null;
   const per10k = area?.population && facilitiesInArea !== null ? (facilitiesInArea / area.population) * 10000 : null;
 
   // Panels over the map: the floating panel on the left (desktop), the search bar on top (phones).
@@ -232,12 +246,14 @@ export function ExploreView() {
         <AreaFacilityMap
           scope="public"
           metric="per10k"
+          metricLabel={shadingLabel}
           boundaries={boundaries}
           selectedArea={areaCode}
           onAreaClick={setAreaCode}
           highlight={highlight}
-          showOthers={showOthers}
+          showOthers={!picked.length}
           groups={groups}
+          categories={pickedCategories}
           vectorTiles={config?.capabilities.vectorTiles ?? false}
           clusterBelowZoom={config?.capabilities.clusterBelowZoom ?? 11}
           dataVersion={config?.dataVersion ?? 0}
@@ -396,7 +412,7 @@ export function ExploreView() {
                 {[
                   { label: 'People', value: formatNumber(area.population) },
                   { label: 'Facilities', value: formatNumber(facilitiesInArea) },
-                  { label: 'Per 10k', value: per10k === null ? '—' : formatNumber(per10k, 1) },
+                  { label: 'Per 10k', value: per10k === null ? '—' : formatNumber(per10k, per10k > 0 && per10k < 1 ? 2 : 1) },
                 ].map((s) => (
                   <div key={s.label} className="rounded-xl bg-white/10 px-2 py-1.5 text-center">
                     <dt className="text-[10px] font-medium uppercase tracking-wider text-white/55">{s.label}</dt>
@@ -404,7 +420,9 @@ export function ExploreView() {
                   </div>
                 ))}
               </dl>
-            ) : !areaCode ? (
+            ) : null}
+            {area && picked.length ? <p className="mt-2 text-xs text-white/60">Counting {pickedNames} facilities only.</p> : null}
+            {!area && !areaCode ? (
               <p className="mt-1 text-xs text-white/60">
                 <span className="pointer-coarse:hidden">Click</span>
                 <span className="hidden pointer-coarse:inline">Tap</span> a region on the map, or search above. The 3D button raises each area by its
@@ -436,7 +454,7 @@ export function ExploreView() {
 
           {tab === 'layers' ? (
             <>
-              <GroupHighlighter groups={groups} highlight={highlight} onHighlight={setHighlight} showOthers={showOthers} onShowOthers={setShowOthers} />
+              <GroupHighlighter mode="filter" groups={typeGroups} highlight={highlight} onHighlight={setHighlight} />
               {truncated ? <Alert tone="info">Showing the first 10,000 facilities in view. Zoom in to see all.</Alert> : null}
             </>
           ) : (
