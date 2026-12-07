@@ -1,7 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, ViewTransition, type CSSProperties, type FormEvent } from 'react';
@@ -9,6 +9,7 @@ import { TopoLines } from '@/components/decor/topo-lines';
 import { Logo } from '@/components/layout/logo';
 import { CountUp } from '@/components/motion/count-up';
 import { PAGE_ENTER, PAGE_EXIT, SIGN_IN } from '@/components/motion/page-transition';
+import { ButtonLink } from '@/components/ui/button';
 import { Alert } from '@/components/ui/feedback';
 import { errorMessage, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -138,120 +139,130 @@ export function LoginView() {
         </ViewTransition>
 
         {/* ----------------------------------------------------------- form */}
-        <main className="flex flex-1 items-center justify-center px-5 py-12 sm:px-8">
-          <div className="w-full max-w-[400px]">
-            <Link href="/" className="gb-rise mb-10 flex w-fit lg:hidden" style={step(0)}>
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* The way back sits at the top, level with the logo and where the public header has "Sign in", so it is
+              seen at once (it used to be under the form, below the fold on short screens). */}
+          <header
+            className="gb-rise flex items-center justify-between gap-3 px-5 pt-3 sm:px-8 lg:px-12 lg:pt-11 xl:px-16 xl:pt-15"
+            style={step(0)}
+          >
+            <Link href="/" className="flex w-fit lg:hidden">
               <Logo />
             </Link>
+            <ButtonLink href="/" variant="secondary" icon={<ArrowLeft className="size-4" aria-hidden />} className="ml-auto">
+              {/* As much of the label as fits beside the logo: "Back" (under 360px), "Back to portal", then in full. */}
+              <span>
+                Back<span className="max-[360px]:hidden"> to<span className="max-sm:hidden"> the public</span> portal</span>
+              </span>
+            </ButtonLink>
+          </header>
 
-            <h1 className="gb-rise text-[32px] font-semibold leading-tight text-ink" style={step(1)}>
-              Sign in
-            </h1>
-            <p className="gb-rise mt-1.5 text-stone-600" style={step(2)}>
-              Use the account your LGU administrator created for you.
-            </p>
+          <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
+            <div className="w-full max-w-[400px]">
+              <h1 className="gb-rise text-[32px] font-semibold leading-tight text-ink" style={step(1)}>
+                Sign in
+              </h1>
+              <p className="gb-rise mt-1.5 text-stone-600" style={step(2)}>
+                Use the account your LGU administrator created for you.
+              </p>
 
-            {/* A wrong password shakes the form once (globals.css .gb-shake). */}
-            <form
-              onSubmit={submit}
-              onAnimationEnd={(e) => {
-                if (e.target === e.currentTarget) setShake(false);
-              }}
-              className={clsx('mt-8 space-y-5', shake && 'gb-shake')}
-            >
-              {error ? (
-                <Alert tone="danger" className="animate-fade-in">
-                  {error}
-                </Alert>
-              ) : null}
-              <div className="gb-rise space-y-1.5" style={step(3)}>
-                <label htmlFor="email" className="block text-sm font-semibold text-stone-700">
-                  Email
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="username"
-                  inputMode="email"
-                  required
-                  placeholder="you@lgu.gov.ph"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setError(null);
-                  }}
-                  className={inputClass}
-                />
-              </div>
-              <div className="gb-rise space-y-1.5" style={step(4)}>
-                <label htmlFor="password" className="block text-sm font-semibold text-stone-700">
-                  Password
-                </label>
-                <div className="relative">
+              {/* A wrong password shakes the form once (globals.css .gb-shake). */}
+              <form
+                onSubmit={submit}
+                onAnimationEnd={(e) => {
+                  if (e.target === e.currentTarget) setShake(false);
+                }}
+                className={clsx('mt-8 space-y-5', shake && 'gb-shake')}
+              >
+                {error ? (
+                  <Alert tone="danger" className="animate-fade-in">
+                    {error}
+                  </Alert>
+                ) : null}
+                <div className="gb-rise space-y-1.5" style={step(3)}>
+                  <label htmlFor="email" className="block text-sm font-semibold text-stone-700">
+                    Email
+                  </label>
                   <input
-                    id="password"
-                    type={show ? 'text' : 'password'}
-                    autoComplete="current-password"
+                    id="email"
+                    type="email"
+                    autoComplete="username"
+                    inputMode="email"
                     required
-                    value={password}
+                    placeholder="you@lgu.gov.ph"
+                    value={email}
                     onChange={(e) => {
-                      setPassword(e.target.value);
+                      setEmail(e.target.value);
                       setError(null);
                     }}
-                    className={`${inputClass} pr-12`}
+                    className={inputClass}
                   />
+                </div>
+                <div className="gb-rise space-y-1.5" style={step(4)}>
+                  <label htmlFor="password" className="block text-sm font-semibold text-stone-700">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={show ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setError(null);
+                      }}
+                      className={`${inputClass} pr-12`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShow((s) => !s)}
+                      className="absolute right-1.5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-stone-500 transition hover:bg-sand-100 hover:text-stone-800"
+                      aria-label={show ? 'Hide password' : 'Show password'}
+                      aria-pressed={show}
+                    >
+                      {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="gb-rise" style={step(5)}>
                   <button
-                    type="button"
-                    onClick={() => setShow((s) => !s)}
-                    className="absolute right-1.5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-stone-500 transition hover:bg-sand-100 hover:text-stone-800"
-                    aria-label={show ? 'Hide password' : 'Show password'}
-                    aria-pressed={show}
+                    type="submit"
+                    disabled={phase !== 'idle'}
+                    className={clsx(
+                      'flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-semibold text-white transition-[background-color,transform] duration-300 active:scale-[0.99]',
+                      phase === 'done' ? 'cursor-default bg-leaf-600' : 'bg-brand-700 hover:bg-brand-800',
+                      phase === 'busy' && 'cursor-progress',
+                    )}
                   >
-                    {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+                    {phase === 'busy' ? (
+                      <>
+                        <LoaderCircle className="size-5 animate-spin" aria-hidden />
+                        Signing in…
+                      </>
+                    ) : phase === 'done' ? (
+                      <>
+                        <SuccessMark />
+                        <span className="gb-pop">{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</span>
+                      </>
+                    ) : (
+                      'Sign in'
+                    )}
                   </button>
                 </div>
-              </div>
+                <p role="status" className="sr-only">
+                  {phase === 'done' ? 'Signed in. Opening the admin portal.' : ''}
+                </p>
+              </form>
 
-              <div className="gb-rise" style={step(5)}>
-                <button
-                  type="submit"
-                  disabled={phase !== 'idle'}
-                  className={clsx(
-                    'flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-semibold text-white transition-[background-color,transform] duration-300 active:scale-[0.99]',
-                    phase === 'done' ? 'cursor-default bg-leaf-600' : 'bg-brand-700 hover:bg-brand-800',
-                    phase === 'busy' && 'cursor-progress',
-                  )}
-                >
-                  {phase === 'busy' ? (
-                    <>
-                      <LoaderCircle className="size-5 animate-spin" aria-hidden />
-                      Signing in…
-                    </>
-                  ) : phase === 'done' ? (
-                    <>
-                      <SuccessMark />
-                      <span className="gb-pop">{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</span>
-                    </>
-                  ) : (
-                    'Sign in'
-                  )}
-                </button>
-              </div>
-              <p role="status" className="sr-only">
-                {phase === 'done' ? 'Signed in. Opening the admin portal.' : ''}
+              <p className="gb-rise mt-6 text-sm text-stone-500" style={step(6)}>
+                No account yet? Ask your LGU&apos;s GeoBayan administrator.
               </p>
-            </form>
-
-            <p className="gb-rise mt-6 text-sm text-stone-500" style={step(6)}>
-              No account yet? Ask your LGU&apos;s GeoBayan administrator.
-            </p>
-            <p className="gb-rise mt-10 border-t border-sand-200 pt-6 text-sm" style={step(7)}>
-              <Link href="/" className="-my-2 inline-block py-2 font-semibold text-brand-700 underline-offset-4 hover:underline">
-                Back to the public portal
-              </Link>
-            </p>
-          </div>
-        </main>
+            </div>
+          </main>
+        </div>
       </div>
     </ViewTransition>
   );

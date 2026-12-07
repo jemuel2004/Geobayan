@@ -1,7 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
-import { ChevronRight, Database, FileUp, Target } from 'lucide-react';
+import { ChevronRight, Database, FileUp } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { AreaPicker } from '@/components/area-picker';
@@ -76,20 +76,10 @@ export function DashboardView() {
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* ------------------------------------------------------------ header */}
-      <header className="flex flex-col gap-5 animate-fade-in lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-brand-700">{greeting()}</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-[34px]">{firstName || 'Welcome back'}</h1>
-          <p className="mt-1.5 text-[15px] text-stone-600">Your community infrastructure at a glance.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink href="/admin/datasets" variant="secondary" icon={<FileUp className="size-4" />}>
-            Import data
-          </ButtonLink>
-          <ButtonLink href="/admin/gaps" icon={<Target className="size-4" />}>
-            Find gaps
-          </ButtonLink>
-        </div>
+      <header className="animate-fade-in">
+        <p className="text-sm font-semibold text-brand-700">{greeting()}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-[34px]">{firstName || 'Welcome back'}</h1>
+        <p className="mt-1.5 text-[15px] text-stone-600">Your community infrastructure at a glance.</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-sand-200 bg-white p-3">
