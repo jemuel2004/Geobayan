@@ -14,6 +14,28 @@ export interface User {
   avatarId: string | null;
   /** Signed in with a password an administrator set: they must choose their own before anything else. */
   mustChangePassword?: boolean;
+  /** Signs in with a code from an authenticator app after the password. */
+  twoFactorEnabled?: boolean;
+  /** Settings > Security requires two-step sign-in for their role and it is not set up yet. */
+  mustSetUpTwoFactor?: boolean;
+}
+
+/** Who must use two-step sign-in (Settings > Security). */
+export type TwoFactorPolicy = 'optional' | 'admins' | 'everyone';
+
+/** GET /auth/two-factor: the signed-in person's own two-step sign-in. */
+export interface TwoFactorStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  recoveryCodesLeft: number;
+  required: boolean;
+}
+
+/** POST /auth/two-factor/setup: the new key for the authenticator app. */
+export interface TwoFactorSetupKey {
+  key: string;
+  uri: string;
+  qrSvg: string;
 }
 
 export interface UserRow extends User {
@@ -23,11 +45,16 @@ export interface UserRow extends User {
   mustChangePassword: boolean;
   /** Sign-in with this email is blocked until then (too many wrong passwords); null when not blocked. */
   blockedUntil?: string | null;
+  twoFactorEnabled: boolean;
 }
 
 /** Settings > Security overview (GET /security/overview). */
 export interface SecurityOverview {
-  settings: { maxLoginAttempts: number; passwordMinLength: number; sessionHours: number; blockMinutes: number[] };
+  settings: { maxLoginAttempts: number; passwordMinLength: number; sessionHours: number; twoFactor: TwoFactorPolicy; blockMinutes: number[] };
+  /** Active accounts, those without two-step sign-in first. */
+  twoFactor: { id: string; email: string; fullName: string; role: Role; enabledAt: string | null; recoveryCodesLeft: number }[];
+  /** Accounts where wrong codes were typed after the right password in the last 24 hours. */
+  wrongCodes: { id: string; email: string; fullName: string; failures: number; lastAt: string }[];
   blockedAddresses: number;
   blockedAccounts: { id: string; email: string; fullName: string; blockedUntil: string }[];
   temporaryPasswords: { id: string; email: string; fullName: string; lastLoginAt: string | null }[];

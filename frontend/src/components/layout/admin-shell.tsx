@@ -34,6 +34,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { AuthSnapshot, hasRole, useAuth } from '@/lib/auth';
 import type { Role, User } from '@/lib/types';
 import { ChoosePassword } from './choose-password';
+import { SetUpTwoFactor } from './set-up-two-factor';
 import { BrandMark, Logo } from './logo';
 
 interface NavItem {
@@ -153,6 +154,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
   // A temporary password (set by an administrator) opens nothing until its owner chooses their own.
   if (me.mustChangePassword && !leaving) return <ChoosePassword name={me.fullName} onSignOut={logout} />;
+  if (me.mustSetUpTwoFactor && !leaving) return <SetUpTwoFactor name={me.fullName} onSignOut={logout} />;
   const can = (role: Role) => hasRole(me, role);
 
   const toggleCollapsed = () => {

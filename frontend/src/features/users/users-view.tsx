@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, Trash2, Unlock, UserCog, UserPlus } from 'lucide-react';
+import { LogOut, RotateCcw, Smartphone, Trash2, Unlock, UserCog, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -34,12 +34,15 @@ function UserDialog({ open, user, onClose, onSaved }: { open: boolean; user: Use
   const minLength = policy?.data.minLength ?? 8;
   const [form, setForm] = useState({ email: '', fullName: '', role: 'viewer' as Role, organization: '', isActive: true, password: '', temporary: true });
   const [signingOut, setSigningOut] = useState(false);
+  // Two-step sign-in reset (lost phone): asks once more inline before it happens.
+  const [resetStep, setResetStep] = useState<'idle' | 'confirm' | 'busy' | 'done'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setResetStep('idle');
     setForm(
       user
         ? { email: user.email, fullName: user.fullName, role: user.role, organization: user.organization ?? '', isActive: user.isActive, password: '', temporary: true }
@@ -187,6 +190,46 @@ function UserDialog({ open, user, onClose, onSaved }: { open: boolean; user: Use
             onChange={(e) => setForm({ ...form, temporary: e.target.checked })}
           />
         ) : null}
+        {user && !isMe && user.twoFactorEnabled && resetStep !== 'done' ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sand-50 px-3.5 py-2.5 ring-1 ring-inset ring-sand-200 sm:col-span-2">
+            <p className="flex min-w-0 items-center gap-2 text-sm text-stone-600">
+              <Smartphone className="size-4 shrink-0 text-stone-500" aria-hidden />
+              {resetStep === 'idle' ? 'Two-step sign-in is on. Lost or new phone?' : 'They will sign in with their password only, then set it up again. Reset?'}
+            </p>
+            <div className="flex gap-1.5">
+              {resetStep === 'idle' ? (
+                <Button size="sm" variant="secondary" icon={<RotateCcw className="size-3.5" />} onClick={() => setResetStep('confirm')}>
+                  Reset two-step sign-in
+                </Button>
+              ) : (
+                <>
+                  <Button size="sm" variant="ghost" disabled={resetStep === 'busy'} onClick={() => setResetStep('idle')}>
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    loading={resetStep === 'busy'}
+                    onClick={async () => {
+                      setResetStep('busy');
+                      try {
+                        await api(`/users/${user.id}/reset-two-factor`, { method: 'POST' });
+                        notify(`Two-step sign-in reset for ${user.fullName}`);
+                        setResetStep('done');
+                        onSaved();
+                      } catch (err) {
+                        notify(errorMessage(err), 'error');
+                        setResetStep('confirm');
+                      }
+                    }}
+                  >
+                    Reset
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        ) : null}
       </form>
     </Dialog>
   );
@@ -257,6 +300,7 @@ export function UsersView() {
                     {u.isActive ? <Badge tone="success">Active</Badge> : <Badge tone="danger">Disabled</Badge>}
                     {u.blockedUntil ? <Badge tone="danger">Sign-in blocked</Badge> : null}
                     {u.mustChangePassword ? <Badge tone="warning">Temporary password</Badge> : null}
+                    {u.twoFactorEnabled ? <Badge tone="brand">Two-step</Badge> : null}
                   </div>
                 ),
               },

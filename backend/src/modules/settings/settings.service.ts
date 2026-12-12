@@ -3,6 +3,8 @@ import { env } from '../../config/env.js';
 import { query } from '../../db/pool.js';
 
 export const BASEMAPS = ['streets', 'satellite', 'hybrid', 'terrain', 'light', 'dark'] as const;
+/** Who must use two-step sign-in (an authenticator app code after the password): see auth/two-factor.ts. */
+export const TWO_FACTOR_POLICIES = ['optional', 'admins', 'everyone'] as const;
 
 /** Validation for every known setting key. Unknown keys cannot be written. */
 export const SETTING_SCHEMAS = {
@@ -34,6 +36,7 @@ export const SETTING_SCHEMAS = {
   'security.max_login_attempts': z.number().int().min(3).max(20),
   'security.password_min_length': z.number().int().min(8).max(64),
   'security.session_hours': z.number().int().min(1).max(720),
+  'security.two_factor': z.enum(TWO_FACTOR_POLICIES),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -67,6 +70,7 @@ export const SETTING_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   'security.max_login_attempts': 5,
   'security.password_min_length': 10,
   'security.session_hours': envSessionHours(),
+  'security.two_factor': 'optional',
 };
 
 let cache: { at: number; values: Map<string, unknown> } | null = null;

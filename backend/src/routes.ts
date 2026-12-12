@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { APP_VERSION } from './config/version.js';
 import { capabilities } from './db/capabilities.js';
 import { pool } from './db/pool.js';
-import { requireAuth, requirePasswordChosen } from './middleware/auth.js';
+import { requireAuth, requirePasswordChosen, requireTwoFactorSetUp } from './middleware/auth.js';
 import { accessibilityRouter } from './modules/accessibility/accessibility.routes.js';
 import { analyticsRouter, populationRouter } from './modules/analytics/analytics.routes.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
@@ -48,6 +48,8 @@ export function createApiRouter(): Router {
   api.use(requireAuth);
   // A temporary password (set by an administrator) opens nothing below until its owner chooses their own.
   api.use(requirePasswordChosen);
+  // So does two-step sign-in, when Settings > Security requires it for their role, until it is set up.
+  api.use(requireTwoFactorSetUp);
   api.use('/users', usersRouter);
   api.use('/security', securityRouter);
   api.use('/settings', settingsRouter);

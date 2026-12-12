@@ -1,15 +1,17 @@
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
-import { AUTH_USER_COLUMNS, requireAuth, revokeSessions, signToken, toAuthUser, type UserRow } from '../../middleware/auth.js';
+import { AUTH_USER_COLUMNS, requireAuth, requirePasswordChosen, revokeSessions, signToken, toAuthUser, type UserRow } from '../../middleware/auth.js';
 import { loginLimiter } from '../../middleware/rate-limit.js';
-import { badRequest, forbidden, unauthorized } from '../../utils/http-error.js';
+import { badRequest, forbidden, HttpError, unauthorized } from '../../utils/http-error.js';
 import { parse } from '../../utils/validation.js';
 import { audit } from '../audit/audit.service.js';
 import { deleteMedia, imageUpload, storeImage } from '../media/media.service.js';
 import { assertEmailAvailable } from '../users/email.js';
-import { blockedError, clearFailures, countAttempt, failAttempt, returnAttempt } from './login-guard.js';
+import { blockedError, clearFailures, countAttempt, failAttempt, returnAttempt, type Attempt } from './login-guard.js';
 import { assertPasswordPolicy, dummyHash, hashPassword, passwordMinLength, passwordSchema, verifyPassword } from './password.js';
+import { twoFactorRouter } from './two-factor.routes.js';
+import { CHALLENGE_SECONDS, checkSignInCode, readChallenge, recoveryCodesLeft, signChallenge } from './two-factor.js';
 
 export const authRouter = Router();
 
@@ -29,12 +31,8 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   // An unknown address is checked against a dummy hash: same time, same message, same counting (no account enumeration).
   const valid = await verifyPassword(body.password, user?.password_hash ?? (await dummyHash()));
   if (!user || !valid) {
-    const failure = await failAttempt(attempt);
     // The address of an existing account is kept for the Security page; what was typed for an unknown one is not.
-    await audit(req, failure.blocked ? 'auth.login_blocked' : 'auth.login_failed', 'user', user?.id ?? null, user ? { email: user.email } : { account: 'unknown' });
-    if (failure.blocked) throw blockedError(failure.minutes * 60);
-    const left = failure.attemptsLeft;
-    throw unauthorized(
+    throw await refusal(req, attempt, 'auth.login_failed', user?.id ?? null, user ? { email: user.email } : { account: 'unknown' }, (left) =>
       left <= 2
         ? `Incorrect email or password. ${left} more wrong ${left === 1 ? 'try' : 'tries'} and sign-in with this email is blocked for a few minutes.`
         : 'Incorrect email or password',
@@ -44,17 +42,61 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
     await returnAttempt(attempt); // the password was right
     throw unauthorized('This account has been disabled. Contact your administrator.');
   }
-
-  await clearFailures(body.email);
-  await query('UPDATE users SET last_login_at = now() WHERE id = $1', [user.id]);
-  req.user = toAuthUser(user);
-  await audit(req, 'auth.login', 'user', user.id, user.must_change_password ? { temporaryPassword: true } : {});
-
-  res.json({
-    token: await signToken({ id: user.id, role: user.role }),
-    user: req.user,
-  });
+  if (user.two_factor_enabled) {
+    // The password was right; the code asked for next is counted as an attempt of its own.
+    await returnAttempt(attempt);
+    res.json({ twoFactor: { challenge: signChallenge(user.id), expiresIn: CHALLENGE_SECONDS } });
+    return;
+  }
+  await signIn(req, res, user, user.must_change_password ? { temporaryPassword: true } : {});
 });
+
+/** A wrong password or code: counted (the last allowed one starts a block) and logged. Returns the error to send. */
+async function refusal(req: Request, attempt: Attempt, action: string, userId: string | null, details: Record<string, unknown>, message: (attemptsLeft: number) => string): Promise<HttpError> {
+  const failure = await failAttempt(attempt);
+  await audit(req, failure.blocked ? 'auth.login_blocked' : action, 'user', userId, details);
+  return failure.blocked ? blockedError(failure.minutes * 60) : unauthorized(message(failure.attemptsLeft));
+}
+
+/** Everything checked: the failures are cleared and the person gets a sign-in token. */
+async function signIn(req: Request, res: Response, user: UserRow, details: Record<string, unknown>): Promise<void> {
+  await clearFailures(user.email);
+  await query('UPDATE users SET last_login_at = now() WHERE id = $1', [user.id]);
+  req.user = await toAuthUser(user);
+  await audit(req, 'auth.login', 'user', user.id, details);
+  res.json({ token: await signToken({ id: user.id, role: user.role }), user: req.user });
+}
+
+const codeBody = z.object({
+  challenge: z.string().min(1).max(2000),
+  code: z.string().trim().min(6, 'Enter the 6-digit code').max(20),
+});
+
+/** The second step: the code from the authenticator app (or a recovery code) for the challenge the password gave. */
+authRouter.post('/login/code', loginLimiter, async (req, res) => {
+  const body = parse(codeBody, req.body);
+  const userId = readChallenge(body.challenge);
+  const user = userId ? await queryOne<UserRow>(`SELECT ${AUTH_USER_COLUMNS} FROM users WHERE id = $1`, [userId]) : null;
+  if (!user || !user.is_active || !user.two_factor_enabled) {
+    throw new HttpError(401, 'This sign-in took too long. Enter your email and password again.', { reason: 'challenge_expired' });
+  }
+  const attempt = await countAttempt(user.email);
+  const method = await checkSignInCode(user.id, body.code);
+  if (!method) {
+    throw await refusal(req, attempt, 'auth.code_failed', user.id, { email: user.email, step: 'code' }, (left) =>
+      left <= 2
+        ? `That code didn't work. ${left} more wrong ${left === 1 ? 'try' : 'tries'} and sign-in with this email is blocked for a few minutes.`
+        : "That code didn't work. Enter the newest code from your authenticator app.",
+    );
+  }
+  const details: Record<string, unknown> = { twoFactor: method };
+  if (method === 'recovery') details.recoveryCodesLeft = await recoveryCodesLeft(user.id);
+  if (user.must_change_password) details.temporaryPassword = true;
+  await signIn(req, res, user, details);
+});
+
+/** Turning two-step sign-in on and off, and recovery codes (Settings > Password). After a temporary password: no. */
+authRouter.use('/two-factor', requireAuth, requirePasswordChosen, twoFactorRouter);
 
 authRouter.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
@@ -75,7 +117,7 @@ authRouter.post('/sign-out-others', requireAuth, async (req, res) => {
 
 async function currentUser(id: string) {
   const row = await queryOne<UserRow>(`SELECT ${AUTH_USER_COLUMNS} FROM users WHERE id = $1`, [id]);
-  return row ? toAuthUser(row) : null;
+  return row ? await toAuthUser(row) : null;
 }
 
 /**

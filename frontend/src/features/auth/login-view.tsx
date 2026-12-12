@@ -1,19 +1,19 @@
 'use client';
 
 import clsx from 'clsx';
-import { ArrowLeft, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, LoaderCircle, Smartphone } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, ViewTransition, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useRef, useState, ViewTransition, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { TopoLines } from '@/components/decor/topo-lines';
 import { Logo } from '@/components/layout/logo';
 import { CountUp } from '@/components/motion/count-up';
 import { PAGE_ENTER, PAGE_EXIT, SIGN_IN } from '@/components/motion/page-transition';
 import { ButtonLink } from '@/components/ui/button';
 import { Alert } from '@/components/ui/feedback';
-import { errorMessage, useApi } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
-import type { Overview } from '@/lib/types';
+import { ApiError, errorMessage, useApi } from '@/lib/api';
+import { useAuth, type CodeChallenge } from '@/lib/auth';
+import type { Overview, User } from '@/lib/types';
 
 /** Only allow redirects back into the admin portal (no open redirects). */
 function safeNext(value: string | null): string {
@@ -41,8 +41,37 @@ function SuccessMark() {
 
 type Phase = 'idle' | 'busy' | 'done';
 
+/** The sign-in button: a spinner while checking, then the welcome. */
+function SubmitButton({ phase, firstName, label, busyLabel }: { phase: Phase; firstName: string; label: ReactNode; busyLabel: string }) {
+  return (
+    <button
+      type="submit"
+      disabled={phase !== 'idle'}
+      className={clsx(
+        'flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-semibold text-white transition-[background-color,transform] duration-300 active:scale-[0.99]',
+        phase === 'done' ? 'cursor-default bg-leaf-600' : 'bg-brand-700 hover:bg-brand-800',
+        phase === 'busy' && 'cursor-progress',
+      )}
+    >
+      {phase === 'busy' ? (
+        <>
+          <LoaderCircle className="size-5 animate-spin" aria-hidden />
+          {busyLabel}
+        </>
+      ) : phase === 'done' ? (
+        <>
+          <SuccessMark />
+          <span className="gb-pop">{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</span>
+        </>
+      ) : (
+        label
+      )}
+    </button>
+  );
+}
+
 export function LoginView() {
-  const { login, status } = useAuth();
+  const { login, verifyCode, status } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
@@ -53,6 +82,11 @@ export function LoginView() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [firstName, setFirstName] = useState('');
   const [shake, setShake] = useState(false);
+  // Two-step sign-in: after the right password, the code from the authenticator app (or a recovery code).
+  const [challenge, setChallenge] = useState<CodeChallenge | null>(null);
+  const [code, setCode] = useState('');
+  const [recovery, setRecovery] = useState(false);
+  const codeInput = useRef<HTMLInputElement>(null);
   // The brand panel quotes the live national figures instead of feature bullets.
   const { data: summary } = useApi<{ data: Overview }>('/public/summary');
   const totals = summary?.data.totals;
@@ -67,24 +101,71 @@ export function LoginView() {
     router.prefetch(next);
   }, [router, next]);
 
+  useEffect(() => {
+    if (challenge) codeInput.current?.focus();
+  }, [challenge, recovery]);
+
+  const welcome = async (user: User) => {
+    setFirstName(user.fullName.trim().split(/\s+/)[0] ?? '');
+    setPhase('done');
+    // A moment to read the welcome, then the panel opens into the portal (see admin-shell.tsx).
+    await new Promise((resolve) => setTimeout(resolve, WELCOME_MS));
+    router.replace(next, { transitionTypes: [SIGN_IN] });
+  };
+
+  const fail = (err: unknown) => {
+    setError(errorMessage(err));
+    setShake(true);
+    setPhase('idle');
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (phase !== 'idle') return;
     setError(null);
     setPhase('busy');
     try {
-      const user = await login(email, password);
-      setFirstName(user.fullName.trim().split(/\s+/)[0] ?? '');
-      setPhase('done');
-      // A moment to read the welcome, then the panel opens into the portal (see admin-shell.tsx).
-      await new Promise((resolve) => setTimeout(resolve, WELCOME_MS));
-      router.replace(next, { transitionTypes: [SIGN_IN] });
+      const result = await login(email, password);
+      if (result.code) {
+        setChallenge(result.code);
+        setCode('');
+        setRecovery(false);
+        setPhase('idle');
+        return;
+      }
+      await welcome(result.user);
     } catch (err) {
-      setError(errorMessage(err));
-      setShake(true);
-      setPhase('idle');
+      fail(err);
     }
   };
+
+  const sendCode = async (value: string) => {
+    if (!challenge || phase !== 'idle') return;
+    setError(null);
+    setPhase('busy');
+    try {
+      await welcome(await verifyCode(challenge.challenge, value));
+    } catch (err) {
+      // Too slow (or the account changed meanwhile): back to the password.
+      if (err instanceof ApiError && (err.details as { reason?: string } | undefined)?.reason === 'challenge_expired') startOver();
+      setCode('');
+      fail(err);
+    }
+  };
+
+  const submitCode = (e: FormEvent) => {
+    e.preventDefault();
+    void sendCode(code);
+  };
+
+  const startOver = () => {
+    setChallenge(null);
+    setCode('');
+    setPassword('');
+    setError(null);
+  };
+
+  const codeReady = recovery ? code.replace(/[^a-z0-9]/gi, '').length === 8 : /^\d{6}$/.test(code.replace(/\s/g, ''));
 
   return (
     <ViewTransition enter={PAGE_ENTER} exit={PAGE_EXIT} default="none">
@@ -159,107 +240,190 @@ export function LoginView() {
 
           <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
             <div className="w-full max-w-[400px]">
-              <h1 className="gb-rise text-[32px] font-semibold leading-tight text-ink" style={step(1)}>
-                Sign in
-              </h1>
-              <p className="gb-rise mt-1.5 text-stone-600" style={step(2)}>
-                Use the account your LGU administrator created for you.
-              </p>
+              {challenge ? (
+                <div key="code" className="animate-fade-in">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-brand-700">
+                    <Smartphone className="size-4" aria-hidden />
+                    Two-step sign-in
+                  </p>
+                  <h1 className="mt-1 text-[32px] font-semibold leading-tight text-ink">{recovery ? 'Enter a recovery code' : 'Enter your code'}</h1>
+                  <p className="mt-1.5 text-stone-600">
+                    {recovery
+                      ? 'Use one of the recovery codes you saved when you turned on two-step sign-in. Each code works once.'
+                      : 'Open your authenticator app and enter the 6-digit code shown for GeoBayan.'}
+                  </p>
 
-              {/* A wrong password shakes the form once (globals.css .gb-shake). */}
-              <form
-                onSubmit={submit}
-                onAnimationEnd={(e) => {
-                  if (e.target === e.currentTarget) setShake(false);
-                }}
-                className={clsx('mt-8 space-y-5', shake && 'gb-shake')}
-              >
-                {error ? (
-                  <Alert tone="danger" className="animate-fade-in">
-                    {error}
-                  </Alert>
-                ) : null}
-                <div className="gb-rise space-y-1.5" style={step(3)}>
-                  <label htmlFor="email" className="block text-sm font-semibold text-stone-700">
-                    Email
-                  </label>
-                  <input
-                    id="email"
-                    type="email"
-                    autoComplete="username"
-                    inputMode="email"
-                    required
-                    placeholder="you@lgu.gov.ph"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setError(null);
+                  <form
+                    onSubmit={submitCode}
+                    onAnimationEnd={(e) => {
+                      if (e.target === e.currentTarget) setShake(false);
                     }}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="gb-rise space-y-1.5" style={step(4)}>
-                  <label htmlFor="password" className="block text-sm font-semibold text-stone-700">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="password"
-                      type={show ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      required
-                      value={password}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        setError(null);
-                      }}
-                      className={`${inputClass} pr-12`}
-                    />
+                    className={clsx('mt-8 space-y-5', shake && 'gb-shake')}
+                  >
+                    {error ? (
+                      <Alert tone="danger" className="animate-fade-in">
+                        {error}
+                      </Alert>
+                    ) : null}
+                    <div className="space-y-1.5">
+                      <label htmlFor="code" className="block text-sm font-semibold text-stone-700">
+                        {recovery ? 'Recovery code' : 'Code from your app'}
+                      </label>
+                      {recovery ? (
+                        <input
+                          ref={codeInput}
+                          key="recovery"
+                          id="code"
+                          type="text"
+                          autoComplete="off"
+                          autoCapitalize="characters"
+                          spellCheck={false}
+                          required
+                          placeholder="XXXX-XXXX"
+                          maxLength={12}
+                          value={code}
+                          onChange={(e) => {
+                            setCode(e.target.value.toUpperCase());
+                            setError(null);
+                          }}
+                          className={`${inputClass} font-mono tracking-[0.2em]`}
+                        />
+                      ) : (
+                        <input
+                          ref={codeInput}
+                          key="app"
+                          id="code"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          pattern="[0-9 ]*"
+                          required
+                          placeholder="123456"
+                          maxLength={7}
+                          value={code}
+                          onChange={(e) => {
+                            const value = e.target.value.replace(/[^0-9 ]/g, '');
+                            setCode(value);
+                            setError(null);
+                            // Sent as soon as all six digits are in (also when pasted or filled in by the phone).
+                            if (/^\d{6}$/.test(value.replace(/\s/g, ''))) void sendCode(value);
+                          }}
+                          className={`${inputClass} tabular text-center text-2xl font-semibold tracking-[0.35em] placeholder:text-stone-300`}
+                        />
+                      )}
+                    </div>
+
+                    <SubmitButton phase={phase} firstName={firstName} label="Verify" busyLabel="Checking…" />
+                    <p role="status" className="sr-only">
+                      {phase === 'done' ? 'Signed in. Opening the admin portal.' : ''}
+                    </p>
+                  </form>
+
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
                     <button
                       type="button"
-                      onClick={() => setShow((s) => !s)}
-                      className="absolute right-1.5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-stone-500 transition hover:bg-sand-100 hover:text-stone-800"
-                      aria-label={show ? 'Hide password' : 'Show password'}
-                      aria-pressed={show}
+                      disabled={phase !== 'idle'}
+                      onClick={() => {
+                        setRecovery((r) => !r);
+                        setCode('');
+                        setError(null);
+                      }}
+                      className="font-semibold text-brand-700 hover:underline disabled:opacity-50"
                     >
-                      {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+                      {recovery ? 'Use the code from my app' : 'Lost your phone? Use a recovery code'}
+                    </button>
+                    <button type="button" disabled={phase !== 'idle'} onClick={startOver} className="font-semibold text-stone-500 hover:text-ink disabled:opacity-50">
+                      Start over
                     </button>
                   </div>
                 </div>
+              ) : (
+                <>
+                  <h1 className="gb-rise text-[32px] font-semibold leading-tight text-ink" style={step(1)}>
+                    Sign in
+                  </h1>
+                  <p className="gb-rise mt-1.5 text-stone-600" style={step(2)}>
+                    Use the account your LGU administrator created for you.
+                  </p>
 
-                <div className="gb-rise" style={step(5)}>
-                  <button
-                    type="submit"
-                    disabled={phase !== 'idle'}
-                    className={clsx(
-                      'flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-semibold text-white transition-[background-color,transform] duration-300 active:scale-[0.99]',
-                      phase === 'done' ? 'cursor-default bg-leaf-600' : 'bg-brand-700 hover:bg-brand-800',
-                      phase === 'busy' && 'cursor-progress',
-                    )}
+                  {/* A wrong password shakes the form once (globals.css .gb-shake). */}
+                  <form
+                    onSubmit={submit}
+                    onAnimationEnd={(e) => {
+                      if (e.target === e.currentTarget) setShake(false);
+                    }}
+                    className={clsx('mt-8 space-y-5', shake && 'gb-shake')}
                   >
-                    {phase === 'busy' ? (
-                      <>
-                        <LoaderCircle className="size-5 animate-spin" aria-hidden />
-                        Signing in…
-                      </>
-                    ) : phase === 'done' ? (
-                      <>
-                        <SuccessMark />
-                        <span className="gb-pop">{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</span>
-                      </>
-                    ) : (
-                      'Sign in'
-                    )}
-                  </button>
-                </div>
-                <p role="status" className="sr-only">
-                  {phase === 'done' ? 'Signed in. Opening the admin portal.' : ''}
-                </p>
-              </form>
+                    {error ? (
+                      <Alert tone="danger" className="animate-fade-in">
+                        {error}
+                      </Alert>
+                    ) : null}
+                    <div className="gb-rise space-y-1.5" style={step(3)}>
+                      <label htmlFor="email" className="block text-sm font-semibold text-stone-700">
+                        Email
+                      </label>
+                      <input
+                        id="email"
+                        type="email"
+                        autoComplete="username"
+                        inputMode="email"
+                        required
+                        placeholder="you@lgu.gov.ph"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          setError(null);
+                        }}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="gb-rise space-y-1.5" style={step(4)}>
+                      <label htmlFor="password" className="block text-sm font-semibold text-stone-700">
+                        Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="password"
+                          type={show ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          required
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            setError(null);
+                          }}
+                          className={`${inputClass} pr-12`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShow((s) => !s)}
+                          className="absolute right-1.5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-stone-500 transition hover:bg-sand-100 hover:text-stone-800"
+                          aria-label={show ? 'Hide password' : 'Show password'}
+                          aria-pressed={show}
+                        >
+                          {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+                        </button>
+                      </div>
+                    </div>
 
-              <p className="gb-rise mt-6 text-sm text-stone-500" style={step(6)}>
-                No account yet? Ask your LGU&apos;s GeoBayan administrator.
-              </p>
+                    <div className="gb-rise" style={step(5)}>
+                      <SubmitButton phase={phase} firstName={firstName} label="Sign in" busyLabel="Signing in…" />
+                    </div>
+                    <p role="status" className="sr-only">
+                      {phase === 'done' ? 'Signed in. Opening the admin portal.' : ''}
+                    </p>
+                  </form>
+                </>
+              )}
+
+              {challenge ? (
+                <p className="mt-6 text-sm text-stone-500">No access to your app or recovery codes? Ask your administrator to reset two-step sign-in.</p>
+              ) : (
+                <p className="gb-rise mt-6 text-sm text-stone-500" style={step(6)}>
+                  No account yet? Ask your LGU&apos;s GeoBayan administrator.
+                </p>
+              )}
             </div>
           </main>
         </div>

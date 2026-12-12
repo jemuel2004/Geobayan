@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { pool, query, queryOne } from '../../db/pool.js';
+import { pool, query, queryOne, withTransaction } from '../../db/pool.js';
 import { requireRole, revokeSessions, ROLES } from '../../middleware/auth.js';
 import { badRequest, notFound } from '../../utils/http-error.js';
 import { parse, uuidParam } from '../../utils/validation.js';
 import { audit } from '../audit/audit.service.js';
 import { clearFailures, emailKeySql } from '../auth/login-guard.js';
 import { assertPasswordPolicy, hashPassword, passwordSchema } from '../auth/password.js';
+import { turnOff } from '../auth/two-factor.js';
 import { deleteMedia } from '../media/media.service.js';
 import { assertEmailAvailable } from './email.js';
 
@@ -15,7 +16,7 @@ usersRouter.use(requireRole('admin'));
 
 const USER_COLUMNS = `id, email, full_name AS "fullName", role, organization, is_active AS "isActive",
   avatar_id AS "avatarId", last_login_at AS "lastLoginAt", created_at AS "createdAt",
-  must_change_password AS "mustChangePassword"`;
+  must_change_password AS "mustChangePassword", (totp_enabled_at IS NOT NULL) AS "twoFactorEnabled"`;
 
 usersRouter.get('/', async (_req, res) => {
   // blockedUntil: sign-in with this email is blocked after too many wrong passwords (see auth/login-guard.ts).
@@ -141,6 +142,24 @@ usersRouter.post('/:id/sign-out', async (req, res) => {
   if (!user) throw notFound('User not found');
   await revokeSessions(id);
   await audit(req, 'user.sign_out', 'user', id, { email: user.email });
+  res.json({ ok: true });
+});
+
+/**
+ * Turns off someone's two-step sign-in (a lost or replaced phone): they sign in with their password, and set it up
+ * again (at once, when Settings > Security requires it). Their other sign-ins end.
+ */
+usersRouter.post('/:id/reset-two-factor', async (req, res) => {
+  const { id } = parse(uuidParam, req.params);
+  if (id === req.user!.id) throw badRequest('Manage your own two-step sign-in in Settings > Password');
+  const user = await queryOne<{ email: string; on: boolean }>('SELECT email, totp_enabled_at IS NOT NULL AS on FROM users WHERE id = $1', [id]);
+  if (!user) throw notFound('User not found');
+  if (!user.on) throw badRequest('Two-step sign-in is not on for this account');
+  await withTransaction(async (client) => {
+    await turnOff(id, client);
+    await revokeSessions(id, client);
+  });
+  await audit(req, 'user.two_factor_reset', 'user', id, { email: user.email });
   res.json({ ok: true });
 });
 

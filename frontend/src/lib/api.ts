@@ -5,6 +5,9 @@ import { API_URL } from './config';
 
 const TOKEN_KEY = 'geobayan.token';
 export const UNAUTHORIZED_EVENT = 'geobayan:unauthorized';
+/** The API asks the signed-in person to do something first (choose a password, set up two-step sign-in). */
+export const ACCOUNT_ACTION_EVENT = 'geobayan:account-action';
+const ACCOUNT_ACTIONS = new Set(['password_change_required', 'two_factor_setup_required']);
 
 export class ApiError extends Error {
   constructor(
@@ -58,6 +61,10 @@ function responseError(status: number, data: unknown, hadToken: boolean): ApiErr
     setToken(null);
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
   }
+  // E.g. an administrator required two-step sign-in while this person was working: the portal reloads their account
+  // and shows the screen that asks for it.
+  const reason = (payload.details as { reason?: unknown } | undefined)?.reason;
+  if (status === 403 && typeof reason === 'string' && ACCOUNT_ACTIONS.has(reason)) window.dispatchEvent(new Event(ACCOUNT_ACTION_EVENT));
   return new ApiError(status, payload.error ?? `Request failed (${status})`, payload.details);
 }
 

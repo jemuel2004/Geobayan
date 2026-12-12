@@ -16,7 +16,7 @@ export interface SettingsSection {
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { slug: 'profile', label: 'My profile', description: 'Photo, name and office', icon: UserRound, accent: 'ocean', group: 'Account' },
-  { slug: 'password', label: 'Password', description: 'Password and signed-in devices', icon: KeyRound, accent: 'sun', group: 'Account' },
+  { slug: 'password', label: 'Password', description: 'Password, two-step sign-in and devices', icon: KeyRound, accent: 'sun', group: 'Account' },
   { slug: 'branding', label: 'Branding', description: 'Logo and site name', icon: Palette, accent: 'coral', group: 'System' },
   { slug: 'portal', label: 'Public portal', description: 'Availability and notice', icon: Globe, accent: 'ocean', group: 'System' },
   { slug: 'map', label: 'Map', description: 'Basemap and starting view', icon: MapIcon, accent: 'leaf', group: 'System' },

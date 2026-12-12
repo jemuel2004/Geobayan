@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { pool, query, queryOne, type Queryable } from '../db/pool.js';
+import { twoFactorRequired } from '../modules/auth/two-factor.js';
 import { getSetting } from '../modules/settings/settings.service.js';
 import { forbidden, HttpError, unauthorized } from '../utils/http-error.js';
 
@@ -19,6 +20,10 @@ export interface AuthUser {
   avatarId: string | null;
   /** Signed in with a password an administrator set: only "choose your own password" works until it is changed. */
   mustChangePassword: boolean;
+  /** Signs in with a code from an authenticator app after the password. */
+  twoFactorEnabled: boolean;
+  /** Settings > Security asks their role for two-step sign-in and it is not set up: only setting it up works. */
+  mustSetUpTwoFactor: boolean;
 }
 
 declare global {
@@ -47,11 +52,13 @@ export interface UserRow {
   is_active: boolean;
   avatar_id: string | null;
   must_change_password: boolean;
+  two_factor_enabled: boolean;
 }
 
-export const AUTH_USER_COLUMNS = 'id, email, full_name, role, organization, is_active, avatar_id, must_change_password';
+export const AUTH_USER_COLUMNS =
+  'id, email, full_name, role, organization, is_active, avatar_id, must_change_password, (totp_enabled_at IS NOT NULL) AS two_factor_enabled';
 
-export function toAuthUser(row: UserRow): AuthUser {
+export async function toAuthUser(row: UserRow): Promise<AuthUser> {
   return {
     id: row.id,
     email: row.email,
@@ -60,6 +67,8 @@ export function toAuthUser(row: UserRow): AuthUser {
     organization: row.organization,
     avatarId: row.avatar_id,
     mustChangePassword: row.must_change_password,
+    twoFactorEnabled: row.two_factor_enabled,
+    mustSetUpTwoFactor: !row.two_factor_enabled && (await twoFactorRequired(row.role)),
   };
 }
 
@@ -106,7 +115,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   // Signed out on this device by a password change, "sign out other devices" or an administrator.
   if (user.revoked !== null && (payload.iat ?? 0) < Number(user.revoked)) throw unauthorized('You were signed out. Please sign in again.');
 
-  req.user = toAuthUser(user);
+  req.user = await toAuthUser(user);
   next();
 }
 
@@ -117,6 +126,17 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 export function requirePasswordChosen(req: Request, _res: Response, next: NextFunction): void {
   if (req.user?.mustChangePassword) {
     throw new HttpError(403, 'Choose your own password to continue: the one you signed in with is temporary.', { reason: 'password_change_required' });
+  }
+  next();
+}
+
+/**
+ * Then, when Settings > Security asks their role for two-step sign-in, nothing works until it is set up (the
+ * /auth/two-factor endpoints, which stay open).
+ */
+export function requireTwoFactorSetUp(req: Request, _res: Response, next: NextFunction): void {
+  if (req.user?.mustSetUpTwoFactor) {
+    throw new HttpError(403, 'Set up two-step sign-in to continue: your administrator requires it for your account.', { reason: 'two_factor_setup_required' });
   }
   next();
 }
