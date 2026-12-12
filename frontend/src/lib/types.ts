@@ -12,12 +12,36 @@ export interface User {
   organization: string | null;
   /** Profile picture id (see mediaUrl), null when none. */
   avatarId: string | null;
+  /** Signed in with a password an administrator set: they must choose their own before anything else. */
+  mustChangePassword?: boolean;
 }
 
 export interface UserRow extends User {
   isActive: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  mustChangePassword: boolean;
+  /** Sign-in with this email is blocked until then (too many wrong passwords); null when not blocked. */
+  blockedUntil?: string | null;
+}
+
+/** Settings > Security overview (GET /security/overview). */
+export interface SecurityOverview {
+  settings: { maxLoginAttempts: number; passwordMinLength: number; sessionHours: number; blockMinutes: number[] };
+  blockedAddresses: number;
+  blockedAccounts: { id: string; email: string; fullName: string; blockedUntil: string }[];
+  temporaryPasswords: { id: string; email: string; fullName: string; lastLoginAt: string | null }[];
+  last24h: { signins: number; failed: number; blocks: number };
+  recent: {
+    id: number;
+    action: string;
+    createdAt: string;
+    ip: string | null;
+    details: Record<string, unknown>;
+    subjectName: string | null;
+    subjectEmail: string | null;
+    actorEmail: string | null;
+  }[];
 }
 
 export interface Group {

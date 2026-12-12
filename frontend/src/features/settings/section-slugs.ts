@@ -8,6 +8,7 @@ export const SETTINGS_SLUGS = [
   'analysis',
   'categories',
   'data-quality',
+  'security',
   'maintenance',
 ] as const;
 

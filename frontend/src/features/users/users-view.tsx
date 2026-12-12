@@ -1,6 +1,6 @@
 'use client';
 
-import { Trash2, UserCog, UserPlus } from 'lucide-react';
+import { LogOut, Trash2, Unlock, UserCog, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +29,11 @@ function UserDialog({ open, user, onClose, onSaved }: { open: boolean; user: Use
   const { user: me } = useAuth();
   // Your own sign-in email is changed in Settings > My profile (confirmed with your password).
   const isMe = user !== null && user.id === me?.id;
-  const [form, setForm] = useState({ email: '', fullName: '', role: 'viewer' as Role, organization: '', isActive: true, password: '' });
+  const { notify } = useToast();
+  const { data: policy } = useApi<{ data: { minLength: number } }>(open ? '/auth/password-policy' : null);
+  const minLength = policy?.data.minLength ?? 8;
+  const [form, setForm] = useState({ email: '', fullName: '', role: 'viewer' as Role, organization: '', isActive: true, password: '', temporary: true });
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -38,8 +42,8 @@ function UserDialog({ open, user, onClose, onSaved }: { open: boolean; user: Use
     setError(null);
     setForm(
       user
-        ? { email: user.email, fullName: user.fullName, role: user.role, organization: user.organization ?? '', isActive: user.isActive, password: '' }
-        : { email: '', fullName: '', role: 'viewer', organization: '', isActive: true, password: '' },
+        ? { email: user.email, fullName: user.fullName, role: user.role, organization: user.organization ?? '', isActive: user.isActive, password: '', temporary: true }
+        : { email: '', fullName: '', role: 'viewer', organization: '', isActive: true, password: '', temporary: true },
     );
   }, [open, user]);
 
@@ -57,13 +61,20 @@ function UserDialog({ open, user, onClose, onSaved }: { open: boolean; user: Use
             role: form.role,
             organization: form.organization || null,
             isActive: form.isActive,
-            ...(form.password ? { password: form.password } : {}),
+            ...(form.password ? { password: form.password, mustChangePassword: form.temporary } : {}),
           },
         });
       } else {
         await api('/users', {
           method: 'POST',
-          body: { email: form.email, fullName: form.fullName, role: form.role, organization: form.organization || null, password: form.password },
+          body: {
+            email: form.email,
+            fullName: form.fullName,
+            role: form.role,
+            organization: form.organization || null,
+            password: form.password,
+            mustChangePassword: form.temporary,
+          },
         });
       }
       onSaved();
@@ -82,6 +93,27 @@ function UserDialog({ open, user, onClose, onSaved }: { open: boolean; user: Use
       title={user ? `Edit ${user.fullName}` : 'Add a user'}
       footer={
         <>
+          {user && !isMe ? (
+            <Button
+              variant="ghost"
+              className="mr-auto"
+              loading={signingOut}
+              icon={<LogOut className="size-4" />}
+              onClick={async () => {
+                setSigningOut(true);
+                try {
+                  await api(`/users/${user.id}/sign-out`, { method: 'POST' });
+                  notify(`${user.fullName} was signed out on every device`);
+                } catch (err) {
+                  notify(errorMessage(err), 'error');
+                } finally {
+                  setSigningOut(false);
+                }
+              }}
+            >
+              Sign out everywhere
+            </Button>
+          ) : null}
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
@@ -126,13 +158,34 @@ function UserDialog({ open, user, onClose, onSaved }: { open: boolean; user: Use
         <Field label="Office / organization">
           <Input value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} placeholder="MPDO, Brgy. San Isidro, MDRRMO…" />
         </Field>
-        <Field label={user ? 'Reset password (optional)' : 'Initial password'} hint="At least 8 characters with letters and numbers.">
-          <Input type="password" autoComplete="new-password" required={!user} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        </Field>
+        {isMe ? (
+          <p className="self-end pb-2 text-xs text-stone-500 sm:col-span-1">
+            Change your own password in{' '}
+            <Link href="/admin/settings/password" className="font-semibold text-brand-700 hover:underline">
+              Settings &gt; Password
+            </Link>
+            .
+          </p>
+        ) : (
+          <Field
+            label={user ? 'Reset password (optional)' : 'Initial password'}
+            hint={`At least ${minLength} characters with letters and numbers.${user ? ' A reset signs them out and lifts a sign-in block.' : ''}`}
+          >
+            <Input type="password" autoComplete="new-password" required={!user} minLength={minLength} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          </Field>
+        )}
         {user ? (
           <div className="flex items-end pb-2">
             <Checkbox label="Account active" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
           </div>
+        ) : null}
+        {!isMe && (form.password || !user) ? (
+          <Checkbox
+            className="sm:col-span-2"
+            label="Temporary: they choose their own password when they sign in"
+            checked={form.temporary}
+            onChange={(e) => setForm({ ...form, temporary: e.target.checked })}
+          />
         ) : null}
       </form>
     </Dialog>
@@ -196,23 +249,54 @@ export function UsersView() {
               },
               { key: 'role', header: 'Role', render: (u) => <Badge tone={u.role === 'admin' ? 'brand' : 'neutral'}>{ROLE_INFO[u.role].label}</Badge> },
               { key: 'org', header: 'Office', render: (u) => u.organization ?? '—' },
-              { key: 'status', header: 'Status', render: (u) => (u.isActive ? <Badge tone="success">Active</Badge> : <Badge tone="danger">Disabled</Badge>) },
+              {
+                key: 'status',
+                header: 'Status',
+                render: (u) => (
+                  <div className="flex flex-wrap gap-1">
+                    {u.isActive ? <Badge tone="success">Active</Badge> : <Badge tone="danger">Disabled</Badge>}
+                    {u.blockedUntil ? <Badge tone="danger">Sign-in blocked</Badge> : null}
+                    {u.mustChangePassword ? <Badge tone="warning">Temporary password</Badge> : null}
+                  </div>
+                ),
+              },
               { key: 'login', header: 'Last sign-in', render: (u) => <span className="whitespace-nowrap text-stone-600">{formatDate(u.lastLoginAt)}</span> },
               {
                 key: 'actions',
                 header: '',
                 render: (u) =>
                   u.id !== me?.id ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon={<Trash2 className="size-3.5" />}
-                      aria-label={`Delete ${u.fullName}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setToDelete(u);
-                      }}
-                    />
+                    <div className="flex justify-end gap-1">
+                      {u.blockedUntil ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          icon={<Unlock className="size-3.5" />}
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            try {
+                              await api(`/users/${u.id}/unblock`, { method: 'POST' });
+                              notify(`${u.fullName} can sign in again`);
+                              void mutate();
+                            } catch (err) {
+                              notify(errorMessage(err), 'error');
+                            }
+                          }}
+                        >
+                          Unblock
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<Trash2 className="size-3.5" />}
+                        aria-label={`Delete ${u.fullName}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setToDelete(u);
+                        }}
+                      />
+                    </div>
                   ) : null,
               },
             ]}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { env } from '../../config/env.js';
 import { query } from '../../db/pool.js';
 
 export const BASEMAPS = ['streets', 'satellite', 'hybrid', 'terrain', 'light', 'dark'] as const;
@@ -30,9 +31,19 @@ export const SETTING_SCHEMAS = {
   'data.duplicate_radius_m': z.number().min(0).max(1000),
   'data.duplicate_name_similarity': z.number().min(0).max(1),
   'data.target_records': z.number().int().min(1),
+  'security.max_login_attempts': z.number().int().min(3).max(20),
+  'security.password_min_length': z.number().int().min(8).max(64),
+  'security.session_hours': z.number().int().min(1).max(720),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
+
+/** JWT_EXPIRES_IN (8h, 7d…) in hours: how long a sign-in lasts until an administrator picks a length in Settings > Security. */
+function envSessionHours(): number {
+  const m = /^(\d+)\s*([hd])$/i.exec(env.JWT_EXPIRES_IN.trim());
+  if (!m) return 8;
+  return Math.min(720, Math.max(1, Number(m[1]) * (m[2]!.toLowerCase() === 'd' ? 24 : 1)));
+}
 
 /** Keys changed only through dedicated endpoints (e.g. the logo upload), not PUT /settings/:key. */
 export const MANAGED_SETTINGS = new Set<string>(['branding.logo']);
@@ -53,6 +64,9 @@ export const SETTING_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   'data.duplicate_radius_m': 30,
   'data.duplicate_name_similarity': 0.6,
   'data.target_records': 100000,
+  'security.max_login_attempts': 5,
+  'security.password_min_length': 10,
+  'security.session_hours': envSessionHours(),
 };
 
 let cache: { at: number; values: Map<string, unknown> } | null = null;

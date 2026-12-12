@@ -1,14 +1,15 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
-import { AUTH_USER_COLUMNS, requireAuth, signToken, toAuthUser, type UserRow } from '../../middleware/auth.js';
+import { AUTH_USER_COLUMNS, requireAuth, revokeSessions, signToken, toAuthUser, type UserRow } from '../../middleware/auth.js';
 import { loginLimiter } from '../../middleware/rate-limit.js';
 import { badRequest, forbidden, unauthorized } from '../../utils/http-error.js';
 import { parse } from '../../utils/validation.js';
 import { audit } from '../audit/audit.service.js';
 import { deleteMedia, imageUpload, storeImage } from '../media/media.service.js';
 import { assertEmailAvailable } from '../users/email.js';
-import { hashPassword, passwordSchema, verifyPassword } from './password.js';
+import { blockedError, clearFailures, countAttempt, failAttempt, returnAttempt } from './login-guard.js';
+import { assertPasswordPolicy, dummyHash, hashPassword, passwordMinLength, passwordSchema, verifyPassword } from './password.js';
 
 export const authRouter = Router();
 
@@ -19,27 +20,57 @@ const loginBody = z.object({
 
 authRouter.post('/login', loginLimiter, async (req, res) => {
   const body = parse(loginBody, req.body);
+  // Counted (and refused while the address is blocked) before the password is even looked at.
+  const attempt = await countAttempt(body.email);
   const user = await queryOne<UserRow & { password_hash: string }>(
     `SELECT ${AUTH_USER_COLUMNS}, password_hash FROM users WHERE lower(email) = $1`,
     [body.email],
   );
-  // Same message for unknown email and wrong password (no account enumeration).
-  const valid = user ? await verifyPassword(body.password, user.password_hash) : false;
-  if (!user || !valid) throw unauthorized('Incorrect email or password');
-  if (!user.is_active) throw unauthorized('This account has been disabled. Contact your administrator.');
+  // An unknown address is checked against a dummy hash: same time, same message, same counting (no account enumeration).
+  const valid = await verifyPassword(body.password, user?.password_hash ?? (await dummyHash()));
+  if (!user || !valid) {
+    const failure = await failAttempt(attempt);
+    // The address of an existing account is kept for the Security page; what was typed for an unknown one is not.
+    await audit(req, failure.blocked ? 'auth.login_blocked' : 'auth.login_failed', 'user', user?.id ?? null, user ? { email: user.email } : { account: 'unknown' });
+    if (failure.blocked) throw blockedError(failure.minutes * 60);
+    const left = failure.attemptsLeft;
+    throw unauthorized(
+      left <= 2
+        ? `Incorrect email or password. ${left} more wrong ${left === 1 ? 'try' : 'tries'} and sign-in with this email is blocked for a few minutes.`
+        : 'Incorrect email or password',
+    );
+  }
+  if (!user.is_active) {
+    await returnAttempt(attempt); // the password was right
+    throw unauthorized('This account has been disabled. Contact your administrator.');
+  }
 
+  await clearFailures(body.email);
   await query('UPDATE users SET last_login_at = now() WHERE id = $1', [user.id]);
   req.user = toAuthUser(user);
-  await audit(req, 'auth.login', 'user', user.id);
+  await audit(req, 'auth.login', 'user', user.id, user.must_change_password ? { temporaryPassword: true } : {});
 
   res.json({
-    token: signToken({ id: user.id, role: user.role }),
+    token: await signToken({ id: user.id, role: user.role }),
     user: req.user,
   });
 });
 
 authRouter.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
+});
+
+/** What a new password must look like (Settings > Security), for the password forms. */
+authRouter.get('/password-policy', requireAuth, async (_req, res) => {
+  res.json({ data: { minLength: await passwordMinLength(), lettersAndNumbers: true } });
+});
+
+/** Signs this account out on every other device; this one gets a new token and stays signed in. */
+authRouter.post('/sign-out-others', requireAuth, async (req, res) => {
+  const me = req.user!;
+  await revokeSessions(me.id);
+  await audit(req, 'auth.sign_out_others', 'user', me.id);
+  res.json({ token: await signToken(me) });
 });
 
 async function currentUser(id: string) {
@@ -118,11 +149,22 @@ const changePasswordBody = z.object({
 
 authRouter.post('/change-password', requireAuth, async (req, res) => {
   const body = parse(changePasswordBody, req.body);
-  const row = await queryOne<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = $1', [req.user!.id]);
+  const me = req.user!;
+  const row = await queryOne<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = $1', [me.id]);
   if (!row || !(await verifyPassword(body.currentPassword, row.password_hash))) {
     throw badRequest('Current password is incorrect');
   }
-  await query('UPDATE users SET password_hash = $2 WHERE id = $1', [req.user!.id, await hashPassword(body.newPassword)]);
-  await audit(req, 'auth.change_password', 'user', req.user!.id);
-  res.json({ ok: true });
+  await assertPasswordPolicy(body.newPassword);
+  if (await verifyPassword(body.newPassword, row.password_hash)) throw badRequest('Choose a password different from your current one');
+  const wasTemporary = me.mustChangePassword;
+  await withTransaction(async (client) => {
+    await client.query('UPDATE users SET password_hash = $2, must_change_password = false, password_changed_at = now() WHERE id = $1', [
+      me.id,
+      await hashPassword(body.newPassword),
+    ]);
+    // The old password may be known to someone else: every other device is signed out; this one gets a new token.
+    await revokeSessions(me.id, client);
+  });
+  await audit(req, 'auth.change_password', 'user', me.id, wasTemporary ? { replacedTemporary: true } : {});
+  res.json({ ok: true, token: await signToken(me), user: await currentUser(me.id) });
 });

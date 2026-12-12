@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { APP_VERSION } from './config/version.js';
 import { capabilities } from './db/capabilities.js';
 import { pool } from './db/pool.js';
-import { requireAuth } from './middleware/auth.js';
+import { requireAuth, requirePasswordChosen } from './middleware/auth.js';
 import { accessibilityRouter } from './modules/accessibility/accessibility.routes.js';
 import { analyticsRouter, populationRouter } from './modules/analytics/analytics.routes.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
@@ -15,6 +15,7 @@ import { gapsRouter } from './modules/gaps/gaps.routes.js';
 import { mediaRouter } from './modules/media/media.routes.js';
 import { publicRouter } from './modules/public/public.routes.js';
 import { reportsRouter } from './modules/reports/reports.routes.js';
+import { securityRouter } from './modules/security/security.routes.js';
 import { settingsRouter } from './modules/settings/settings.routes.js';
 import { createTilesRouter } from './modules/tiles/tiles.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
@@ -45,7 +46,10 @@ export function createApiRouter(): Router {
 
   // --- admin portal (authenticated) ----------------------------------------
   api.use(requireAuth);
+  // A temporary password (set by an administrator) opens nothing below until its owner chooses their own.
+  api.use(requirePasswordChosen);
   api.use('/users', usersRouter);
+  api.use('/security', securityRouter);
   api.use('/settings', settingsRouter);
   api.use('/audit-logs', auditRouter);
   api.use('/categories', categoriesRouter);

@@ -14,6 +14,7 @@ import { MapSection } from './sections/map-section';
 import { PasswordSection } from './sections/password-section';
 import { PortalSection } from './sections/portal-section';
 import { ProfileSection } from './sections/profile-section';
+import { SecuritySection } from './sections/security-section';
 
 const VIEWS: Record<SettingsSlug, () => React.JSX.Element | null> = {
   profile: ProfileSection,
@@ -24,6 +25,7 @@ const VIEWS: Record<SettingsSlug, () => React.JSX.Element | null> = {
   analysis: AnalysisSection,
   categories: CategoriesSection,
   'data-quality': DataQualitySection,
+  security: SecuritySection,
   maintenance: MaintenanceSection,
 };
 
