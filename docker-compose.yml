@@ -49,8 +49,10 @@ services:
     build:
       context: ./frontend
       args:
-        # Address the BROWSER uses to reach the API (not the internal Docker name).
+        # Address the BROWSER uses to reach the API (not the internal Docker name): large uploads and images.
         NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
+        # Where the web server forwards /api (every other call, with the sign-in cookie): the internal name.
+        API_PROXY_URL: http://backend:4000
     restart: unless-stopped
     depends_on:
       - backend

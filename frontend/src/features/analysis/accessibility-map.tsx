@@ -51,7 +51,7 @@ export default function AccessibilityMap(props: AccessibilityMapProps) {
 
   return (
     <>
-      <MapView authenticated threeD className="h-[480px] w-full">
+      <MapView threeD className="h-[480px] w-full">
         <ChoroplethLayer
           id="access-areas"
           data={props.boundaries}

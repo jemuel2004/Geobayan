@@ -1,10 +1,13 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ACCOUNT_ACTION_EVENT, api, getToken, setToken, UNAUTHORIZED_EVENT } from './api';
+import { ACCOUNT_ACTION_EVENT, api, forgetSession, hasSession, UNAUTHORIZED_EVENT } from './api';
 import type { Role, User } from './types';
 
 const RANK: Record<Role, number> = { viewer: 1, planner: 2, admin: 3 };
+
+/** Before the sign-in cookie, the token was kept in the browser's storage, where page scripts could read it. */
+const LEGACY_TOKEN_KEY = 'geobayan.token';
 
 /** True when this user has at least this role. */
 export function hasRole(user: User | null, role: Role): boolean {
@@ -40,19 +43,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthState['status']>('loading');
 
   useEffect(() => {
-    if (!getToken()) {
+    try {
+      window.localStorage.removeItem(LEGACY_TOKEN_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    if (!hasSession()) {
       setStatus('anonymous');
       return;
     }
+    // A refused sign-in also clears the readable cookie (api() does that on 401); when the API is only unreachable it
+    // stays, so the next visit checks again.
     api<{ user: User }>('/auth/me')
       .then((r) => {
         setUser(r.user);
         setStatus('authenticated');
       })
-      .catch(() => {
-        setToken(null);
-        setStatus('anonymous');
-      });
+      .catch(() => setStatus('anonymous'));
   }, []);
 
   // The API asked for something first (a new password, two-step sign-in): reload the account, whose flags say what.
@@ -75,8 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
 
-  const signedIn = useCallback((r: { token: string; user: User }) => {
-    setToken(r.token);
+  // The API has set the sign-in cookies with its answer.
+  const signedIn = useCallback((r: { user: User }) => {
     setUser(r.user);
     setStatus('authenticated');
     return r.user;
@@ -84,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string): Promise<LoginResult> => {
-      const r = await api<{ token: string; user: User } | { twoFactor: CodeChallenge }>('/auth/login', { method: 'POST', body: { email, password } });
+      const r = await api<{ user: User } | { twoFactor: CodeChallenge }>('/auth/login', { method: 'POST', body: { email, password } });
       if ('twoFactor' in r) return { code: r.twoFactor };
       return { user: signedIn(r) };
     },
@@ -92,12 +99,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const verifyCode = useCallback(
-    async (challenge: string, code: string) => signedIn(await api<{ token: string; user: User }>('/auth/login/code', { method: 'POST', body: { challenge, code } })),
+    async (challenge: string, code: string) => signedIn(await api<{ user: User }>('/auth/login/code', { method: 'POST', body: { challenge, code } })),
     [signedIn],
   );
 
+  // The page forgets the sign-in at once; the API removes the session cookie (keepalive: the request survives the
+  // page change that follows).
   const logout = useCallback(() => {
-    setToken(null);
+    forgetSession();
+    void api('/auth/logout', { method: 'POST', keepalive: true }).catch(() => undefined);
     setUser(null);
     setStatus('anonymous');
   }, []);
@@ -115,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  * While `user` is set, the components inside keep seeing that user as signed in, whatever the session now says. The
  * admin portal wraps its pages in this while signing out, so they do not redraw as "signed out" (missing buttons,
  * "admins only" notes) in the frames the sign-out animation shows; the portal unmounts a moment later. The session
- * itself (token, API access) is already gone. Always renders the provider, so the pages never remount.
+ * itself (cookie, API access) is already gone. Always renders the provider, so the pages never remount.
  */
 export function AuthSnapshot({ user, children }: { user: User | null; children: ReactNode }) {
   const live = useAuth();

@@ -5,9 +5,8 @@ import clsx from 'clsx';
 import * as maplibregl from 'maplibre-gl';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { getToken } from '@/lib/api';
 import { basemapById, isBasemapId, storeBasemap, storedBasemap, type Basemap, type BasemapId } from '@/lib/basemaps';
-import { API_ORIGIN, MAP_STYLE_URL, PH_VIEW, RASTER_ATTRIBUTION, RASTER_TILES_URL } from '@/lib/config';
+import { MAP_STYLE_URL, PH_VIEW, RASTER_ATTRIBUTION, RASTER_TILES_URL } from '@/lib/config';
 import { settingValue, usePublicConfig } from '@/lib/hooks';
 import { BasemapSwitcher } from './basemap-switcher';
 
@@ -230,8 +229,6 @@ export interface MapViewProps {
   onLocate?: (p: { lon: number; lat: number }) => void;
   /** Space covered by panels drawn over the map: centering and zooming keep clear of it. */
   padding?: Partial<maplibregl.PaddingOptions>;
-  /** Attach the signed-in user's token to requests to the GeoBayan API (admin maps). */
-  authenticated?: boolean;
   /** Show the Streets / Satellite / Terrain… picker (default true). */
   basemapControl?: boolean;
   /** Force a basemap (e.g. a settings preview) instead of the remembered/default one. */
@@ -250,7 +247,6 @@ export function MapView({
   locate = false,
   onLocate,
   padding,
-  authenticated,
   basemapControl = true,
   basemap: forcedBasemap,
   onClick,
@@ -262,7 +258,7 @@ export function MapView({
   const [controlEl, setControlEl] = useState<HTMLElement | null>(null);
   const [toggleEl, setToggleEl] = useState<HTMLElement | null>(null);
   const baseLayers = useRef<BaseLayer[]>([]);
-  const initial = useRef({ center, zoom, authenticated, basemapControl, threeD, locate });
+  const initial = useRef({ center, zoom, basemapControl, threeD, locate });
   const locateCb = useRef(onLocate);
   locateCb.current = onLocate;
   const paddingRef = useRef(padding);
@@ -287,7 +283,8 @@ export function MapView({
   useEffect(() => {
     if (!containerRef.current) return;
     configureWorker();
-    const { center: c, zoom: z, authenticated: auth, basemapControl: withPicker, threeD: with3D, locate: withLocate } = initial.current;
+    const { center: c, zoom: z, basemapControl: withPicker, threeD: with3D, locate: withLocate } = initial.current;
+    // Tiles from the GeoBayan API come from the website's own address, so the browser adds the sign-in cookie itself.
     const m = new maplibregl.Map({
       container: containerRef.current,
       style: baseStyle(),
@@ -295,13 +292,6 @@ export function MapView({
       zoom: z ?? PH_VIEW.zoom,
       maxPitch: 70,
       attributionControl: { compact: true },
-      transformRequest: (url) => {
-        if (auth && url.startsWith(API_ORIGIN)) {
-          const token = getToken();
-          if (token) return { url, headers: { Authorization: `Bearer ${token}` } };
-        }
-        return { url };
-      },
     });
     const addElementControl = (set: (el: HTMLElement) => void) => {
       const el = document.createElement('div');

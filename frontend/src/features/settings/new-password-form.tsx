@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/feedback';
 import { Field, Input } from '@/components/ui/field';
-import { api, errorMessage, setToken, useApi } from '@/lib/api';
+import { api, errorMessage, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { User } from '@/lib/types';
 
@@ -37,8 +37,8 @@ export function NewPasswordForm({ currentLabel = 'Current password', submitLabel
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ token: string; user: User }>('/auth/change-password', { method: 'POST', body: { currentPassword: current, newPassword: next } });
-      setToken(r.token);
+      // Other devices were signed out; the answer carries this one's new session cookie.
+      const r = await api<{ user: User }>('/auth/change-password', { method: 'POST', body: { currentPassword: current, newPassword: next } });
       updateUser(r.user);
       setCurrent('');
       setNext('');

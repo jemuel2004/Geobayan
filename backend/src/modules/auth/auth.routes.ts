@@ -1,8 +1,20 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
-import { AUTH_USER_COLUMNS, requireAuth, requirePasswordChosen, revokeSessions, signToken, toAuthUser, type UserRow } from '../../middleware/auth.js';
+import {
+  AUTH_USER_COLUMNS,
+  requireAuth,
+  requirePasswordChosen,
+  requireTwoFactorSetUp,
+  revokeSessions,
+  signUploadPass,
+  startSession,
+  toAuthUser,
+  UPLOAD_PASS_SECONDS,
+  type UserRow,
+} from '../../middleware/auth.js';
 import { loginLimiter } from '../../middleware/rate-limit.js';
+import { clearSessionCookies } from '../../middleware/session-cookie.js';
 import { badRequest, forbidden, HttpError, unauthorized } from '../../utils/http-error.js';
 import { parse } from '../../utils/validation.js';
 import { audit } from '../audit/audit.service.js';
@@ -58,13 +70,13 @@ async function refusal(req: Request, attempt: Attempt, action: string, userId: s
   return failure.blocked ? blockedError(failure.minutes * 60) : unauthorized(message(failure.attemptsLeft));
 }
 
-/** Everything checked: the failures are cleared and the person gets a sign-in token. */
+/** Everything checked: the failures are cleared and the person is signed in (the session cookie, see startSession). */
 async function signIn(req: Request, res: Response, user: UserRow, details: Record<string, unknown>): Promise<void> {
   await clearFailures(user.email);
   await query('UPDATE users SET last_login_at = now() WHERE id = $1', [user.id]);
   req.user = await toAuthUser(user);
   await audit(req, 'auth.login', 'user', user.id, details);
-  res.json({ token: await signToken({ id: user.id, role: user.role }), user: req.user });
+  res.json({ ...(await startSession(req, res, user)), user: req.user });
 }
 
 const codeBody = z.object({
@@ -102,17 +114,28 @@ authRouter.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
 
+/** Signs this browser out: the session cookies are removed. (Scripts with a Bearer token simply stop sending it.) */
+authRouter.post('/logout', (_req, res) => {
+  clearSessionCookies(res);
+  res.status(204).end();
+});
+
+/** A 10-minute pass for one large file sent straight to the API (see signUploadPass). */
+authRouter.post('/upload-pass', requireAuth, requirePasswordChosen, requireTwoFactorSetUp, (req, res) => {
+  res.json({ token: signUploadPass(req.user!), expiresIn: UPLOAD_PASS_SECONDS });
+});
+
 /** What a new password must look like (Settings > Security), for the password forms. */
 authRouter.get('/password-policy', requireAuth, async (_req, res) => {
   res.json({ data: { minLength: await passwordMinLength(), lettersAndNumbers: true } });
 });
 
-/** Signs this account out on every other device; this one gets a new token and stays signed in. */
+/** Signs this account out on every other device; this one gets a new session and stays signed in. */
 authRouter.post('/sign-out-others', requireAuth, async (req, res) => {
   const me = req.user!;
   await revokeSessions(me.id);
   await audit(req, 'auth.sign_out_others', 'user', me.id);
-  res.json({ token: await signToken(me) });
+  res.json({ ok: true, ...(await startSession(req, res, me)) });
 });
 
 async function currentUser(id: string) {
@@ -204,9 +227,9 @@ authRouter.post('/change-password', requireAuth, async (req, res) => {
       me.id,
       await hashPassword(body.newPassword),
     ]);
-    // The old password may be known to someone else: every other device is signed out; this one gets a new token.
+    // The old password may be known to someone else: every other device is signed out; this one gets a new session.
     await revokeSessions(me.id, client);
   });
   await audit(req, 'auth.change_password', 'user', me.id, wasTemporary ? { replacedTemporary: true } : {});
-  res.json({ ok: true, token: await signToken(me), user: await currentUser(me.id) });
+  res.json({ ok: true, ...(await startSession(req, res, me)), user: await currentUser(me.id) });
 });

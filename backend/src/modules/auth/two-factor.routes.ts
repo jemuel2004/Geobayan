@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { queryOne, withTransaction } from '../../db/pool.js';
-import { AUTH_USER_COLUMNS, revokeSessions, signToken, toAuthUser, type UserRow } from '../../middleware/auth.js';
+import { AUTH_USER_COLUMNS, revokeSessions, startSession, toAuthUser, type UserRow } from '../../middleware/auth.js';
 import { badRequest } from '../../utils/http-error.js';
 import { parse } from '../../utils/validation.js';
 import { audit } from '../audit/audit.service.js';
@@ -37,7 +37,7 @@ const codeBody = z.object({ code: z.string().trim().min(6, 'Enter the 6-digit co
 
 /**
  * Step 2: a code from the app proves the key was added; two-step sign-in is on from now. Other devices, signed in
- * with the password alone, are signed out; this one gets a new token. Returns the recovery codes (shown once).
+ * with the password alone, are signed out; this one gets a new session. Returns the recovery codes (shown once).
  */
 twoFactorRouter.post('/enable', async (req, res) => {
   const me = req.user!;
@@ -46,7 +46,7 @@ twoFactorRouter.post('/enable', async (req, res) => {
   const recoveryCodes = await confirmSetup(me.id, code);
   await revokeSessions(me.id);
   await audit(req, 'auth.two_factor_on', 'user', me.id);
-  res.json({ data: { recoveryCodes }, token: await signToken(me), user: await freshUser(me.id) });
+  res.json({ data: { recoveryCodes }, ...(await startSession(req, res, me)), user: await freshUser(me.id) });
 });
 
 const passwordBody = z.object({ password: z.string().min(1, 'Enter your password') });

@@ -6,6 +6,7 @@ import morgan from 'morgan';
 import { corsOrigins, env, isProduction, trustProxySetting } from './config/env.js';
 import { APP_NAME, APP_VERSION } from './config/version.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { originCheck } from './middleware/origin-check.js';
 import { createApiRouter } from './routes.js';
 
 export function createApp(): express.Express {
@@ -13,8 +14,9 @@ export function createApp(): express.Express {
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxySetting());
 
-  // The frontend is deployed on a different origin, so resources must be
-  // readable cross-origin; access control is done with CORS + bearer tokens.
+  // The website forwards /api to this API (frontend/next.config.ts), so the sign-in cookie is first-party; it still
+  // loads public images and sends large uploads here directly, so resources must be readable cross-origin. Access
+  // control: the session cookie or a Bearer token (requireAuth), CORS and the origin check for changes.
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(
     cors({
@@ -34,7 +36,7 @@ export function createApp(): express.Express {
   app.get('/', (_req, res) => {
     res.json({ name: APP_NAME, version: APP_VERSION, health: '/api/health' });
   });
-  app.use('/api', createApiRouter());
+  app.use('/api', originCheck, createApiRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

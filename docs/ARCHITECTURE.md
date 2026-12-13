@@ -12,8 +12,8 @@ GeoBayan has three independently deployable parts around one PostgreSQL/PostGIS 
 ## Request flow
 
 1. The browser loads the frontend (static pages plus client-side views).
-2. Views call the API at `NEXT_PUBLIC_API_URL` with `fetch` (SWR caching). Admin requests carry a JWT bearer token; public requests use `/api/public/*` and need no token.
-3. Maps request vector tiles from `/api/(public/)tiles/facilities/{z}/{x}/{y}.pbf` (PostGIS `ST_AsMVT`); the token is attached through MapLibre's `transformRequest`. If the database cannot produce vector tiles, `/api/public/config` reports it and the map loads GeoJSON for the current view instead.
+2. Views call the API on the website's own address, `/api`, with `fetch` (SWR caching); Next.js forwards those calls to `NEXT_PUBLIC_API_URL` (a rewrite in `next.config.ts`, no API routes). Admin requests carry the HttpOnly session cookie, a first-party cookie thanks to the forwarding; public requests use `/api/public/*` and need no sign-in. Large uploads (dataset imports) go to the API directly with a 10-minute upload pass (`POST /auth/upload-pass`), so the forwarding's size and time limits never apply to them; public images also load directly.
+3. Maps request vector tiles from `/api/(public/)tiles/facilities/{z}/{x}/{y}.pbf` (PostGIS `ST_AsMVT`): public maps straight from the API, like public images; admin maps on the website's address, so their tiles carry the session cookie. If the database cannot produce vector tiles, `/api/public/config` reports it and the map loads GeoJSON for the current view instead.
 4. The backend validates input (zod), runs parameterised SQL, and returns JSON.
 
 The frontend never connects to the database, and the pipeline never calls the API: they share the database schema, which only the backend migrations change.
@@ -83,7 +83,7 @@ The pipeline follows the same model with GeoPandas for cleaning and `COPY` + ups
 - Rate limits on sign-in and public endpoints; Helmet security headers; CORS restricted to configured frontend origins.
 - The public API exposes only published datasets; boundaries and census population are treated as public reference data.
 - Every change (sign-in, import, publish, edit, delete, settings) is written to the audit log.
-- The frontend stores the session token in `localStorage` (no cookies are needed across separate domains). Keep the frontend free of third-party scripts, and serve both parts over HTTPS.
+- The sign-in is an HttpOnly, Secure, `SameSite=Lax` cookie (`__Host-` prefix on HTTPS) that page scripts cannot read; a second, readable cookie (`geobayan_signed_in`) only tells the pages someone is signed in. Changes must come from an origin in `CORS_ORIGINS` (origin check), the second lock against cross-site request forgery after `SameSite`. Scripts and tools sign in with a Bearer token instead. Keep the frontend free of third-party scripts, and serve both parts over HTTPS.
 
 ## Frontend structure (`frontend/src`)
 

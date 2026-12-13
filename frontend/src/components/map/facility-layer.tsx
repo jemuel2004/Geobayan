@@ -3,7 +3,7 @@
 import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { api, qs } from '@/lib/api';
-import { API_URL } from '@/lib/config';
+import { absoluteApiUrl, DIRECT_API_URL } from '@/lib/config';
 import { formatNumber } from '@/lib/format';
 import { CLUSTER, INK, OTHER, SERIES } from '@/lib/palette';
 import type { FeatureCollection } from '@/lib/types';
@@ -76,7 +76,10 @@ export function FacilityLayer(props: FacilityLayerProps) {
   const categoriesKey = (categories ?? []).join(',');
   const highlightKey = highlightGroups.map((g) => g ?? '').join(',');
   const prefix = scope === 'public' ? '/public' : '';
-  const tileUrl = `${API_URL}${prefix}/tiles/facilities/{z}/{x}/{y}.pbf${qs({
+  // A full address: the map's worker loads the tiles. Public tiles come straight from the API (no sign-in, one hop
+  // fewer); the portal's through the website's own address, so the worker sends the sign-in cookie.
+  const tileBase = scope === 'public' ? DIRECT_API_URL : absoluteApiUrl();
+  const tileUrl = `${tileBase}${prefix}/tiles/facilities/{z}/{x}/{y}.pbf${qs({
     categories: categoriesKey ? categoriesKey.split(',') : undefined,
     points: cluster ? undefined : 1,
     v: dataVersion,

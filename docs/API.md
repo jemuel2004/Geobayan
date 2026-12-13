@@ -2,14 +2,17 @@
 
 Base URL: `<backend origin>/api`. JSON in and out. Errors: `{ "error": "message", "details": … }` with an HTTP status (400 validation, 401 sign-in required, 403 role too low, 404, 409 conflict, 413 too large, 429 rate limited, 501 not supported, 503 portal disabled).
 
-Authentication: `POST /auth/login` returns `{ token, user }`; send `Authorization: Bearer <token>`. Roles: **viewer** < **planner** < **admin** (a higher role can do everything a lower one can). Area parameters are PSGC codes (`PH` P-codes are accepted).
+Authentication: `POST /auth/login` signs the browser in with an HttpOnly session cookie (`__Host-geobayan_session` on HTTPS, `geobayan_session` on plain HTTP; plus the readable `geobayan_signed_in=1`, which only tells the pages someone is signed in). The website calls the API through its own `/api`, so the cookie is first-party. Scripts and tools, which send no `Origin` header, also get `{ token }` and send `Authorization: Bearer <token>`. Changes (POST/PUT/PATCH/DELETE) are accepted from the origins in `CORS_ORIGINS` and the API's own; a request with the cookie but no `Origin`/`Referer` is refused (403). Roles: **viewer** < **planner** < **admin** (a higher role can do everything a lower one can). Area parameters are PSGC codes (`PH` P-codes are accepted).
 
 ## Open endpoints
 
 | Method | Path | Description |
 |---|---|---|
 | GET | `/health` | Status, database, PostGIS version, vector tile support |
-| POST | `/auth/login` | `{ email, password }` → `{ token, user }` (rate limited) |
+| POST | `/auth/login` | `{ email, password }` → `{ user }` and the session cookie (`{ token, user }` without an `Origin` header), or `{ twoFactor: { challenge } }` when a code is needed next (rate limited) |
+| POST | `/auth/login/code` | `{ challenge, code }` → the same as a completed `/auth/login` (rate limited) |
+| POST | `/auth/logout` | Removes the session cookies (204) |
+| POST | `/auth/upload-pass` | (signed in) `{ token, expiresIn }`: a 10-minute Bearer token that works for multipart file uploads only, for large files sent to the API directly |
 | GET | `/media/:id` | An uploaded image (profile picture, logo or facility photo). Ids are random UUIDs and change on every upload, so responses are cached for a year (`immutable`, ETag) |
 
 ## Public portal (`/public`, no token)

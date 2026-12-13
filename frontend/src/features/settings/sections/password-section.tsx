@@ -10,7 +10,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Alert, LoadingBlock } from '@/components/ui/feedback';
 import { Field, Input } from '@/components/ui/field';
 import { useToast } from '@/components/ui/toast';
-import { api, errorMessage, setToken, useApi } from '@/lib/api';
+import { api, errorMessage, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import type { TwoFactorStatus, User } from '@/lib/types';
@@ -50,8 +50,8 @@ export function PasswordSection() {
         message={<p>Every other browser and phone signed in to your account is signed out right away.</p>}
         onConfirm={async () => {
           try {
-            const r = await api<{ token: string }>('/auth/sign-out-others', { method: 'POST' });
-            setToken(r.token);
+            // The answer carries this device's new session cookie.
+            await api('/auth/sign-out-others', { method: 'POST' });
             notify('Your other devices were signed out');
           } catch (err) {
             notify(errorMessage(err), 'error');

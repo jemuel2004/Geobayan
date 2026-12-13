@@ -1,9 +1,8 @@
 'use client';
 
 import useSWR, { type SWRConfiguration } from 'swr';
-import { API_URL } from './config';
+import { API_URL, DIRECT_API_URL } from './config';
 
-const TOKEN_KEY = 'geobayan.token';
 export const UNAUTHORIZED_EVENT = 'geobayan:unauthorized';
 /** The API asks the signed-in person to do something first (choose a password, set up two-step sign-in). */
 export const ACCOUNT_ACTION_EVENT = 'geobayan:account-action';
@@ -20,21 +19,23 @@ export class ApiError extends Error {
   }
 }
 
-export function getToken(): string | null {
-  try {
-    return window.localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
+/**
+ * The sign-in itself is an HttpOnly cookie that page scripts cannot read (the API sets and removes it). This second
+ * cookie, readable here, only says that someone is signed in on this browser: pages check it before asking the API.
+ */
+const SIGNED_IN_COOKIE = 'geobayan_signed_in';
+
+/** True when this browser has a sign-in (the API still decides whether it is valid). */
+export function hasSession(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.cookie.split(';').some((c) => c.trim().startsWith(`${SIGNED_IN_COOKIE}=`));
 }
 
-export function setToken(token: string | null): void {
-  try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
-    else window.localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* storage unavailable (private mode): session lasts until reload */
-  }
+/** The page forgets the sign-in at once (the API removes the session cookie itself, see signing out). */
+export function forgetSession(): void {
+  if (typeof document === 'undefined') return;
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${SIGNED_IN_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax${secure}`;
 }
 
 interface ApiOptions {
@@ -42,6 +43,8 @@ interface ApiOptions {
   body?: unknown;
   form?: FormData;
   signal?: AbortSignal;
+  /** The request outlives the page (signing out right before leaving it). */
+  keepalive?: boolean;
 }
 
 const UNREACHABLE = 'Cannot reach the GeoBayan API. Check your connection or the configured API URL.';
@@ -54,11 +57,14 @@ function parseBody(text: string): unknown {
   }
 }
 
-/** Error for a failed response; a rejected token signs the user out. */
-function responseError(status: number, data: unknown, hadToken: boolean): ApiError {
+/** Error for a failed response; a rejected sign-in signs the user out. */
+function responseError(status: number, data: unknown, hadSession: boolean): ApiError {
+  // The API answers errors in JSON; a page instead comes from the forwarding in front of it (the API is asleep,
+  // starting or unreachable).
+  if (status >= 500 && (data === null || typeof data !== 'object')) return new ApiError(status, UNREACHABLE);
   const payload = (data ?? {}) as { error?: string; details?: unknown };
-  if (status === 401 && hadToken) {
-    setToken(null);
+  if (status === 401 && hadSession) {
+    forgetSession();
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
   }
   // E.g. an administrator required two-step sign-in while this person was working: the portal reloads their account
@@ -68,11 +74,9 @@ function responseError(status: number, data: unknown, hadToken: boolean): ApiErr
   return new ApiError(status, payload.error ?? `Request failed (${status})`, payload.details);
 }
 
-/** Calls the GeoBayan REST API (adds the bearer token when signed in). */
+/** Calls the GeoBayan REST API (the browser adds the sign-in cookie). */
 export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  const token = getToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
   else if (opts.body !== undefined) {
@@ -80,9 +84,17 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
     body = JSON.stringify(opts.body);
   }
 
+  const signedIn = hasSession();
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { method: opts.method ?? 'GET', headers, body, signal: opts.signal });
+    res = await fetch(`${API_URL}${path}`, {
+      method: opts.method ?? 'GET',
+      headers,
+      body,
+      signal: opts.signal,
+      keepalive: opts.keepalive,
+      credentials: 'same-origin',
+    });
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err;
     throw new ApiError(0, UNREACHABLE);
@@ -90,21 +102,22 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
   if (res.status === 204) return undefined as T;
 
   const data = parseBody(await res.text());
-  if (!res.ok) throw responseError(res.status, data, Boolean(token));
+  if (!res.ok) throw responseError(res.status, data, signedIn);
   return data as T;
 }
 
 /**
- * POSTs a multipart form and reports upload progress (0-1), which fetch cannot do.
- * Errors are the same as api().
+ * POSTs a multipart form and reports upload progress (0-1), which fetch cannot do. Large files (dataset imports) go
+ * straight to the backend, not through the website's forwarding, which may limit the size or duration of a request;
+ * the sign-in cookie is not sent there, so a 10-minute upload pass is fetched first. Errors are the same as api().
  */
-export function uploadForm<T = unknown>(path: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {
+export async function uploadForm<T = unknown>(path: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {
+  const pass = await api<{ token: string }>('/auth/upload-pass', { method: 'POST' });
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    const token = getToken();
-    xhr.open('POST', `${API_URL}${path}`);
+    xhr.open('POST', `${DIRECT_API_URL}${path}`);
     xhr.setRequestHeader('Accept', 'application/json');
-    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('Authorization', `Bearer ${pass.token}`);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress?.(e.loaded / e.total);
     };
@@ -112,7 +125,8 @@ export function uploadForm<T = unknown>(path: string, form: FormData, onProgress
     xhr.onload = () => {
       const data = parseBody(xhr.responseText);
       if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
-      else reject(responseError(xhr.status, data, Boolean(token)));
+      // A refused pass is not the sign-in itself: the next normal request finds out whether that still works.
+      else reject(responseError(xhr.status, data, false));
     };
     xhr.send(form);
   });
@@ -120,8 +134,7 @@ export function uploadForm<T = unknown>(path: string, form: FormData, onProgress
 
 /** Downloads an authenticated file (e.g. a CSV export) and saves it with the server's filename. */
 export async function downloadFile(path: string, fallbackName: string): Promise<void> {
-  const token = getToken();
-  const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const res = await fetch(`${API_URL}${path}`, { credentials: 'same-origin' });
   if (!res.ok) throw new ApiError(res.status, `Download failed (${res.status})`);
   const disposition = res.headers.get('Content-Disposition') ?? '';
   const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;

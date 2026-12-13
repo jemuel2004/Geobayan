@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert, LoadingBlock } from '@/components/ui/feedback';
 import { Field, Input } from '@/components/ui/field';
-import { api, errorMessage, setToken } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { TwoFactorSetupKey, User } from '@/lib/types';
 
@@ -50,9 +50,8 @@ export function TwoFactorSetup({ onDone, onCancel, onEnabled }: { onDone: () => 
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ data: { recoveryCodes: string[] }; token: string; user: User }>('/auth/two-factor/enable', { method: 'POST', body: { code } });
-      // Other sign-ins (the password alone) just ended; this device carries on with its new token.
-      setToken(r.token);
+      // Other sign-ins (the password alone) just ended; this device carries on with the new session cookie it set.
+      const r = await api<{ data: { recoveryCodes: string[] }; user: User }>('/auth/two-factor/enable', { method: 'POST', body: { code } });
       setDone({ codes: r.data.recoveryCodes, user: r.user });
       onEnabled?.();
     } catch (err) {

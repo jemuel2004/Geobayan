@@ -5,6 +5,7 @@ import { pool, query, queryOne, type Queryable } from '../db/pool.js';
 import { twoFactorRequired } from '../modules/auth/two-factor.js';
 import { getSetting } from '../modules/settings/settings.service.js';
 import { forbidden, HttpError, unauthorized } from '../utils/http-error.js';
+import { clearSessionCookies, readCookie, SESSION_COOKIE, setSessionCookies } from './session-cookie.js';
 
 export const ROLES = ['admin', 'planner', 'viewer'] as const;
 export type Role = (typeof ROLES)[number];
@@ -37,10 +38,31 @@ declare global {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A sign-in token, valid for the session length set in Settings > Security. */
-export async function signToken(user: { id: string; role: Role }): Promise<string> {
-  const hours = await getSetting('security.session_hours');
-  return jwt.sign({ role: user.role }, env.JWT_SECRET, { subject: user.id, expiresIn: hours * 3600 });
+/**
+ * Signs the person in on this device (at sign-in, and with a fresh session after a password change, turning on
+ * two-step sign-in or "sign out other devices"), for the session length set in Settings > Security.
+ *
+ * Browsers get the token only inside the HttpOnly session cookie, out of reach of page scripts; they always send an
+ * Origin header with these POST requests. Scripts and tools (curl, tests) send none: they also get the token in the
+ * answer, to send as a Bearer header.
+ */
+export async function startSession(req: Request, res: Response, user: { id: string; role: Role }): Promise<{ token?: string }> {
+  const seconds = (await getSetting('security.session_hours')) * 3600;
+  const token = jwt.sign({ role: user.role }, env.JWT_SECRET, { subject: user.id, expiresIn: seconds });
+  setSessionCookies(res, token, seconds);
+  return req.get('origin') ? {} : { token };
+}
+
+const UPLOAD_SCOPE = 'upload';
+export const UPLOAD_PASS_SECONDS = 10 * 60;
+
+/**
+ * A pass for large files that the website sends straight to the API instead of through its own address (forwarding
+ * there may limit the size or duration of a request), where the session cookie is not sent. It works for file
+ * uploads only, for 10 minutes, and like any sign-in it stops working when the person is signed out everywhere.
+ */
+export function signUploadPass(user: { id: string; role: Role }): string {
+  return jwt.sign({ role: user.role, scope: UPLOAD_SCOPE }, env.JWT_SECRET, { subject: user.id, expiresIn: UPLOAD_PASS_SECONDS });
 }
 
 export interface UserRow {
@@ -80,8 +102,8 @@ export async function toAuthUser(row: UserRow): Promise<AuthUser> {
 const revocationMoment = () => new Date(Math.floor(Date.now() / 1000) * 1000);
 
 /**
- * Signs a user out everywhere: their tokens issued until now stop working. The caller gives the person a new token
- * when their own device stays signed in (password change, "sign out other devices").
+ * Signs a user out everywhere: their sessions started until now stop working. The caller starts a new session
+ * (startSession) when their own device stays signed in (password change, "sign out other devices").
  */
 export async function revokeSessions(userId: string, db: Queryable = pool): Promise<void> {
   await db.query('UPDATE users SET sessions_revoked_at = $2 WHERE id = $1', [userId, revocationMoment()]);
@@ -93,27 +115,40 @@ export async function revokeAllSessionsExcept(userId: string): Promise<number> {
   return r.rowCount ?? 0;
 }
 
-/** Verifies the Bearer token and loads the (still active) user on every request. */
-export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
+/**
+ * Verifies the sign-in and loads the (still active) user on every request: the session cookie the website sends, or
+ * a Bearer token from scripts and tools (or an upload pass, for file uploads only).
+ */
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) throw unauthorized();
+  const fromCookie = !header?.startsWith('Bearer ');
+  const token = fromCookie ? readCookie(req, SESSION_COOKIE) : header!.slice(7);
+  if (!token) throw unauthorized();
+  // A cookie that no longer works is removed, so the website stops treating this browser as signed in.
+  const reject = (message: string) => {
+    if (fromCookie) clearSessionCookies(res);
+    return unauthorized(message);
+  };
 
   let payload: jwt.JwtPayload;
   try {
-    payload = jwt.verify(header.slice(7), env.JWT_SECRET) as jwt.JwtPayload;
+    payload = jwt.verify(token, env.JWT_SECRET) as jwt.JwtPayload;
   } catch {
-    throw unauthorized('Your session has expired. Please sign in again.');
+    throw reject('Your session has expired. Please sign in again.');
   }
   const subject = payload.sub;
-  if (!subject || !UUID_RE.test(subject)) throw unauthorized('Invalid session token');
+  if (!subject || !UUID_RE.test(subject)) throw reject('Invalid session token');
+  if (payload.scope === UPLOAD_SCOPE && (fromCookie || !req.is('multipart/form-data'))) {
+    throw unauthorized('This upload pass only works for file uploads');
+  }
 
   const user = await queryOne<UserRow & { revoked: string | null }>(
     `SELECT ${AUTH_USER_COLUMNS}, floor(extract(epoch FROM sessions_revoked_at))::bigint AS revoked FROM users WHERE id = $1`,
     [subject],
   );
-  if (!user || !user.is_active) throw unauthorized('This account is disabled or no longer exists');
+  if (!user || !user.is_active) throw reject('This account is disabled or no longer exists');
   // Signed out on this device by a password change, "sign out other devices" or an administrator.
-  if (user.revoked !== null && (payload.iat ?? 0) < Number(user.revoked)) throw unauthorized('You were signed out. Please sign in again.');
+  if (user.revoked !== null && (payload.iat ?? 0) < Number(user.revoked)) throw reject('You were signed out. Please sign in again.');
 
   req.user = await toAuthUser(user);
   next();

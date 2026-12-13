@@ -19,10 +19,14 @@ const schema = z.object({
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
   JWT_EXPIRES_IN: z.string().default('8h'),
 
-  // Comma separated list of frontend origins allowed to call the API.
+  // Comma separated list of frontend origins allowed to call the API (and to send it changes with the sign-in cookie).
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
   // 'false', 'true' or a number of proxy hops (needed for correct client IPs behind a load balancer).
+  // Behind the Vercel website (which forwards /api and puts the visitor's address first): 'true'.
   TRUST_PROXY: z.string().default('false'),
+  // Sign-in cookies only over HTTPS. Default: on in production. Browsers also accept them on http://localhost;
+  // set 'false' only for a plain-HTTP server on another address (e.g. a test on the office network).
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
 
   UPLOAD_MAX_MB: z.coerce.number().positive().default(200),
   GEOJSON_MAX_MB: z.coerce.number().positive().default(50),
@@ -48,6 +52,7 @@ export const isProduction = env.NODE_ENV === 'production';
 export const corsOrigins = env.CORS_ORIGINS.split(',')
   .map((s) => s.trim().replace(/\/$/, ''))
   .filter(Boolean);
+export const cookieSecure = env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : isProduction;
 
 if (isProduction && /change-me|changeme|dev-secret/i.test(env.JWT_SECRET)) {
   console.error('Refusing to start: JWT_SECRET still uses a development placeholder value.');

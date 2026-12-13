@@ -25,12 +25,13 @@ Any Node.js 20.12+ host or Docker platform (Render, Railway, Fly.io, a VPS with 
 |---|---|---|---|
 | `DATABASE_URL` | yes | `postgresql://user:pass@host:5432/geobayan` | |
 | `JWT_SECRET` | yes | 64+ random characters | The server refuses development placeholders in production |
-| `CORS_ORIGINS` | yes | `https://geobayan.your-lgu.gov.ph` | Comma separated frontend origins |
+| `CORS_ORIGINS` | yes | `https://geobayan.your-lgu.gov.ph` | Comma separated frontend origins; also the only sites allowed to send changes with the sign-in cookie |
 | `NODE_ENV` | | `production` | |
 | `PORT` | | `4000` | |
 | `DB_SSL` | | `disable` / `require` / `no-verify` | Most managed databases need `require` |
 | `DB_POOL_MAX` | | `10` | |
-| `TRUST_PROXY` | | `1` | Behind a load balancer, for correct client IPs and rate limiting |
+| `TRUST_PROXY` | | `1` | Behind a load balancer, for correct client IPs and rate limiting. Behind the Vercel website (it forwards `/api`): `true` |
+| `COOKIE_SECURE` | | on in production | Sign-in cookies over HTTPS only (browsers accept them on `http://localhost` too). `false` only for a plain-HTTP server on another address |
 | `MIGRATE_ON_START` | | `false` | `true` applies pending migrations at startup |
 | `JWT_EXPIRES_IN` | | `8h` | |
 | `UPLOAD_MAX_MB`, `GEOJSON_MAX_MB` | | `200`, `50` | Upload limits |
@@ -68,7 +69,8 @@ Imports run inside the API process and temporary upload files are deleted afterw
 
 | Variable | Example | Notes |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | `https://api.geobayan.your-lgu.gov.ph` | Backend origin, without `/api` |
+| `NEXT_PUBLIC_API_URL` | `https://api.geobayan.your-lgu.gov.ph` | Backend origin, without `/api`. The website forwards `/api` there (first-party sign-in cookie); browsers call it directly only for large uploads, images and public map tiles |
+| `API_PROXY_URL` | `http://backend:4000` | Only when the web server reaches the backend under another name than browsers do (Docker) |
 | `NEXT_PUBLIC_MAP_STYLE_URL` | (empty) | Optional MapLibre vector style URL |
 | `NEXT_PUBLIC_RASTER_TILES_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Raster basemap used when no style URL is set |
 | `NEXT_PUBLIC_RASTER_ATTRIBUTION` | `© OpenStreetMap contributors` | Must match the tile provider's requirement |
@@ -77,7 +79,7 @@ Imports run inside the API process and temporary upload files are deleted afterw
 
 1. Import the repository and set **Root Directory** to `frontend`.
 2. Add the environment variables above and deploy.
-3. Add the Vercel domain to the backend's `CORS_ORIGINS`.
+3. Add the Vercel domain to the backend's `CORS_ORIGINS`, and set `TRUST_PROXY=true` on the backend: requests reach it through Vercel, which puts the visitor's address first.
 
 ### Docker / any Node.js host
 
@@ -116,7 +118,7 @@ A monthly job such as `osm-pipeline --source pbf --download` keeps OpenStreetMap
 - [ ] HTTPS for both the frontend and the API
 - [ ] Strong `JWT_SECRET`, database password and first admin password; development defaults not used
 - [ ] `CORS_ORIGINS` lists only your frontend domain(s)
-- [ ] `TRUST_PROXY` set when behind a proxy or load balancer
+- [ ] `TRUST_PROXY` set when behind a proxy or load balancer (`true` behind the Vercel website)
 - [ ] Database backups scheduled and restore tested
 - [ ] Basemap tile provider configured with correct attribution
 - [ ] Synthetic demo data removed (`npm run db:demo:remove`) before real use

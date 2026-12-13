@@ -33,7 +33,7 @@ export default function AreaChoroplethMap({
 
   return (
     <>
-      <MapView authenticated threeD className={className}>
+      <MapView threeD className={className}>
         <ChoroplethLayer
           id="choropleth"
           data={boundaries}

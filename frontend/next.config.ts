@@ -8,6 +8,10 @@ if (process.env.VERCEL && !process.env.NEXT_PUBLIC_API_URL) {
   );
 }
 
+// Where the website forwards /api: the backend's address, or API_PROXY_URL when this server reaches the backend
+// under another name than browsers do (Docker: http://backend:4000).
+const apiTarget = (process.env.API_PROXY_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
+
 const nextConfig: NextConfig = {
   // The Dockerfile sets NEXT_OUTPUT=standalone to produce a self-contained
   // server bundle. Local `npm start` and Vercel use the regular output.
@@ -16,6 +20,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Hide the Next.js development badge in the corner of the page.
   devIndicators: false,
+  // The browser calls the API on the website's own address (/api/...) and the call is forwarded to the backend. The
+  // sign-in cookie is then first-party: Safari and Firefox, which block third-party cookies, keep it too.
+  async rewrites() {
+    return [{ source: '/api/:path*', destination: `${apiTarget}/api/:path*` }];
+  },
+  async headers() {
+    // Never cached by Vercel: API answers depend on who is signed in.
+    return [{ source: '/api/:path*', headers: [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }] }];
+  },
 };
 
 export default nextConfig;

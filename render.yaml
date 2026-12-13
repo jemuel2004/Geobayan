@@ -29,12 +29,14 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 8h
-      # The address of the Vercel site, e.g. https://geobayan.vercel.app (several: comma separated)
+      # The address of the Vercel site, e.g. https://geobayan.vercel.app (several: comma separated). Also the only
+      # site allowed to send changes with the sign-in cookie.
       - key: CORS_ORIGINS
         sync: false
-      # Render sits behind a proxy: needed for correct visitor addresses and sign-in rate limits
+      # Requests arrive through the Vercel site (it forwards /api), which puts the visitor's address first in
+      # X-Forwarded-For: needed for correct visitor addresses and sign-in rate limits
       - key: TRUST_PROXY
-        value: "1"
+        value: "true"
       # First administrator, created on the first start when the database has none
       - key: ADMIN_EMAIL
         sync: false

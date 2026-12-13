@@ -107,7 +107,6 @@ export default function AreaFacilityMap(props: AreaFacilityMapProps) {
       threeD
       locate
       onLocate={props.onLocate}
-      authenticated={props.scope === 'admin'}
       className="h-full w-full"
     >
       <ChoroplethLayer

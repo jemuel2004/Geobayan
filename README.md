@@ -54,16 +54,19 @@ Geobayan/
 
 ```
  Browser ──HTTPS──▶ frontend (Next.js)            static pages + client-side app
-    │
-    └──── HTTPS (REST/JSON, vector tiles, Bearer token) ────▶ backend (Express API)
-                                                                  │  SQL
-                                                                  ▼
-                                   gis-processing ──SQL──▶ PostgreSQL + PostGIS
-                                   (batch jobs)            (facilities, boundaries,
-                                                            population, analyses)
+    │                   │
+    │ big uploads,      │ forwards /api: REST/JSON, portal tiles (sign-in cookie)
+    │ images,           │
+    │ public tiles      ▼
+    └─────────────▶ backend (Express API)
+                        │  SQL
+                        ▼
+                    PostgreSQL + PostGIS ◀──SQL── gis-processing
+                    (facilities, boundaries,      (batch jobs)
+                     population, analyses)
 ```
 
-The frontend never talks to the database: it only calls the API at `NEXT_PUBLIC_API_URL`. The backend allows the frontend origin through `CORS_ORIGINS`. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The frontend never talks to the database: it only calls the API. The browser calls it on the website's own address (`/api`, forwarded to `NEXT_PUBLIC_API_URL`), so the sign-in is a first-party HttpOnly cookie. Large uploads go to the API directly with a 10-minute upload pass, and public images and public map tiles also load from it directly. The backend allows the frontend origin through `CORS_ORIGINS`. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start
 

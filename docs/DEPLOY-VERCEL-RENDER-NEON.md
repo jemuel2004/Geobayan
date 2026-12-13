@@ -82,6 +82,8 @@ In Render: **geobayan-api > Environment**, set `CORS_ORIGINS` to the exact websi
 
 The API only answers browsers coming from the addresses in `CORS_ORIGINS`. To add your own domain later, list both, separated by a comma.
 
+The website forwards `/api` to Render, so the browser only talks to Vercel and the sign-in cookie is first-party (Safari and Firefox would block it otherwise). `render.yaml` sets `TRUST_PROXY=true` for that; a service created before December 2026 still has `1`: change it to `true` in **geobayan-api > Environment**.
+
 ## 5. Check the live site
 
 1. Open the website address and sign in at `/login` with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
@@ -104,6 +106,7 @@ The API only answers browsers coming from the addresses in `CORS_ORIGINS`. To ad
 | What you see | What to do |
 |---|---|
 | The website loads, but sign-in or the maps fail ("Failed to fetch" in the browser console) | `CORS_ORIGINS` on Render must equal the website address exactly, and `NEXT_PUBLIC_API_URL` on Vercel must be the Render address (redeploy the website after changing it) |
+| Saving anything says "Request blocked: it came from a website that is not allowed" | Add the website address you are using (e.g. your own domain) to `CORS_ORIGINS` on Render |
 | Vercel: "NEXT_PUBLIC_API_URL is not set" | Add the variable (step 3) and redeploy |
 | Render: "Set ADMIN_PASSWORD" in the logs | Add `ADMIN_PASSWORD` (it is needed only while the database has no administrator) |
 | Render: "ADMIN_PASSWORD is too weak" | Use at least 8 characters with letters and numbers |

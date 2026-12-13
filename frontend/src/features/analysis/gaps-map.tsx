@@ -29,7 +29,7 @@ export default function GapsMap({
   const heightFor = useCallback((p: BoundaryProps) => byCode.get(p.psgc_code)?.index ?? null, [byCode]);
   return (
     <>
-      <MapView authenticated threeD className="h-[460px] w-full">
+      <MapView threeD className="h-[460px] w-full">
         <ChoroplethLayer
           id="gap-areas"
           data={boundaries}
