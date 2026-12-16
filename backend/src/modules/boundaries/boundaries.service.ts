@@ -100,7 +100,7 @@ export async function listChildren(parent?: string) {
 
 export async function searchAreas(q: string, limit = 20) {
   const r = await query(
-    `SELECT b.psgc_code AS "psgcCode", b.name, b.level, p.name AS "parentName"
+    `SELECT b.psgc_code AS "psgcCode", b.name, b.level, p.name AS "parentName", p.level AS "parentLevel"
        FROM admin_boundaries b
        LEFT JOIN admin_boundaries p ON p.psgc_code = b.parent_psgc
       WHERE b.name ILIKE $1 OR b.psgc_code = $2
@@ -172,7 +172,7 @@ export async function boundaryGeoJson(opts: {
   const col = ancestorColumn(opts.level);
   const r = await queryOne<{ fc: unknown }>(
     `WITH areas AS (
-       SELECT b.psgc_code, b.name, b.level, b.geo_type, b.parent_psgc, b.area_km2,
+       SELECT b.psgc_code, b.name, b.level, b.geo_type, b.parent_psgc, b.area_km2, b.centroid,
               ST_AsGeoJSON(ST_SimplifyPreserveTopology(b.geom, $2), 5)::json AS geometry
          FROM admin_boundaries b
         WHERE b.level = $1 AND b.geom IS NOT NULL ${scope}
@@ -196,6 +196,9 @@ export async function boundaryGeoJson(opts: {
            'geo_type', a.geo_type,
            'parent_psgc', a.parent_psgc,
            'area_km2', round(a.area_km2::numeric, 3),
+           -- Where the distance analyses measure from.
+           'point', CASE WHEN a.centroid IS NOT NULL
+                         THEN json_build_array(round(ST_X(a.centroid)::numeric, 5), round(ST_Y(a.centroid)::numeric, 5)) END,
            'population', p.population,
            'census_year', p.census_year,
            'facilities', COALESCE(c.n, 0)

@@ -13,7 +13,7 @@ function isPgError(err: unknown): err is PgLikeError {
 }
 
 export function notFoundHandler(req: Request, res: Response): void {
-  res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
+  res.status(404).json({ error: `Route not found: ${req.method} ${req.baseUrl}${req.path}` });
 }
 
 // Express recognises error handlers by their four parameters.

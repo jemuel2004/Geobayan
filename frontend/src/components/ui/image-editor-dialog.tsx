@@ -25,6 +25,7 @@ import {
 import { Button } from './button';
 import { Dialog } from './dialog';
 import { Alert, LoadingBlock } from './feedback';
+import { Slider } from './field';
 
 export type EditorMode = 'avatar' | 'logo' | 'photo';
 
@@ -423,7 +424,7 @@ export function ImageEditorDialog({
                       }}
                       className={clsx(
                         'rounded-full px-3 py-1 text-xs font-semibold ring-1 transition',
-                        aspect === a.id ? 'bg-ink text-white ring-ink' : 'bg-white text-stone-600 ring-stone-200 hover:ring-stone-300',
+                        aspect === a.id ? 'bg-ink text-white ring-ink' : 'bg-surface text-stone-600 ring-stone-200 hover:ring-stone-300',
                       )}
                     >
                       {a.label}
@@ -442,16 +443,7 @@ export function ImageEditorDialog({
                 <button type="button" className="rounded-lg p-1.5 text-stone-500 hover:bg-sand-100" onClick={() => zoomTo(zoom / 1.2)} aria-label="Zoom out">
                   <Minus className="size-4" />
                 </button>
-                <input
-                  type="range"
-                  min={1}
-                  max={MAX_ZOOM}
-                  step={0.01}
-                  value={zoom}
-                  onChange={(e) => zoomTo(Number(e.target.value))}
-                  aria-label="Zoom"
-                  className="w-full accent-brand-600"
-                />
+                <Slider min={1} max={MAX_ZOOM} step={0.01} value={zoom} onChange={(e) => zoomTo(Number(e.target.value))} aria-label="Zoom" />
                 <button type="button" className="rounded-lg p-1.5 text-stone-500 hover:bg-sand-100" onClick={() => zoomTo(zoom * 1.2)} aria-label="Zoom in">
                   <Plus className="size-4" />
                 </button>
@@ -472,7 +464,7 @@ export function ImageEditorDialog({
               {avatar ? (
                 <div className="mt-2.5 flex items-end gap-3">
                   {[88, 48, 32].map((s) => (
-                    <CropPreview key={s} image={image} rotation={rotation} crop={crop} width={s} height={s} className="rounded-full ring-2 ring-white shadow-soft" />
+                    <CropPreview key={s} image={image} rotation={rotation} crop={crop} width={s} height={s} className="rounded-full ring-2 ring-surface shadow-soft" />
                   ))}
                 </div>
               ) : photo ? (
@@ -484,7 +476,7 @@ export function ImageEditorDialog({
                 <div className="mt-2.5 space-y-2">
                   <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-white px-3 ring-1 ring-stone-200">
                     <CropPreview image={image} rotation={rotation} crop={crop} width={pvW} height={pvH} />
-                    {showName ? <span className="truncate font-display text-sm font-bold text-ink">{siteName}</span> : null}
+                    {showName ? <span className="truncate font-display text-sm font-bold text-brand-950">{siteName}</span> : null}
                   </div>
                   <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-brand-950 px-3">
                     <span className="inline-flex rounded-md bg-white px-1 py-0.5">

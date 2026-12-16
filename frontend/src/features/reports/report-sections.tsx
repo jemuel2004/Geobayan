@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import { BarListChart } from '@/components/charts/bar-list-chart';
 import { NeedBadge } from '@/components/ui/badge';
 import { DataTable } from '@/components/ui/data-table';
-import { formatDistance, formatNumber, formatPercent, KIND_LABEL, LEVEL_LABEL } from '@/lib/format';
-import { SEQUENTIAL, SERIES } from '@/lib/palette';
+import { formatDistance, formatNumber, formatPercent, formatRadius, KIND_LABEL, LEVEL_LABEL } from '@/lib/format';
+import { SEQUENTIAL, SOLO } from '@/lib/palette';
 import type { AreaDetail, BarangayGap, CoverageResult, GapResult } from '@/lib/types';
 import { bandColor, NONE_BAND } from '@/features/analysis/bands';
 
@@ -13,7 +13,7 @@ const ROW_LIMIT = 100;
 
 export function Section({ title, children, note }: { title: string; children: ReactNode; note?: ReactNode }) {
   return (
-    <section className="print-avoid-break mt-6">
+    <section className="print-section mt-6">
       <h2 className="mb-2 border-b border-stone-200 pb-1 text-base font-semibold text-stone-900">{title}</h2>
       {children}
       {note ? <p className="mt-1.5 text-xs text-stone-500">{note}</p> : null}
@@ -150,7 +150,7 @@ export function AccessibilityReport({ result }: { result: CoverageResult }) {
   const rows = [...result.rows].sort((a, b) => (b.distanceM ?? Infinity) - (a.distanceM ?? Infinity));
   return (
     <>
-      <Section title={`${result.category.name} within ${formatDistance(result.radiusM)} - ${result.area.name}`}>
+      <Section title={`${result.category.name} within ${formatRadius(result.radiusM)} - ${result.area.name}`}>
         <Facts
           items={[
             { label: 'Population covered', value: formatPercent(s.populationCoverage) },
@@ -167,7 +167,6 @@ export function AccessibilityReport({ result }: { result: CoverageResult }) {
           <BarListChart
             data={result.bands.map((b) => ({ label: b.label, value: b.population, color: b.key === 'none' ? NONE_BAND.color : bandColor(b.key) }))}
             valueLabel="People"
-            labelWidth={120}
             showValues
           />
           <TableBox>
@@ -250,7 +249,7 @@ export function GapReport({ result }: { result: GapResult }) {
           </li>
           {result.categories.map((c) => (
             <li key={c.code}>
-              {c.name}: service radius {formatDistance(c.serviceRadiusM)}
+              {c.name}: service radius {formatRadius(c.serviceRadiusM)}
               {c.populationPerFacility ? `, planning threshold 1 per ${formatNumber(c.populationPerFacility)} people` : ''}
             </li>
           ))}
@@ -261,7 +260,6 @@ export function GapReport({ result }: { result: GapResult }) {
           data={result.summary.perCategory.map((p) => ({ label: p.name, value: (p.shareBeyondRadius ?? 0) * 100 }))}
           valueLabel="Share beyond radius"
           format={(v) => `${v.toFixed(0)}%`}
-          labelWidth={170}
           showValues
         />
       </Section>
@@ -321,9 +319,9 @@ export function InventoryReport({ result }: { result: InventoryResult }) {
               <strong className={result.targetMet ? 'text-green-800' : 'text-amber-800'}>{result.targetMet ? 'Target met' : 'Target not yet met'}</strong>
             </p>
           </div>
-          {/* Meter: the track is a lighter step of the same blue ramp. */}
+          {/* Meter: the track is a lighter step of the same color. */}
           <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full" style={{ background: SEQUENTIAL[0] }} role="progressbar" aria-valuenow={Math.round(result.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Progress toward the record target">
-            <div className="h-full rounded-full" style={{ width: `${result.progress * 100}%`, background: SERIES[0] }} />
+            <div className="h-full rounded-full" style={{ width: `${result.progress * 100}%`, background: SOLO }} />
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
             <div>

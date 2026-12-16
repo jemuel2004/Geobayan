@@ -49,7 +49,7 @@ function SatelliteView({ lat, lon, label }: { lat: number; lon: number; label: s
         />
       ))}
       <span aria-hidden className="absolute left-1/2 top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-coral-400/40" />
-      <span aria-hidden className="absolute left-1/2 top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-coral-500 shadow-md ring-[3px] ring-white" />
+      <span aria-hidden className="absolute left-1/2 top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-coral-500 shadow-md ring-[3px] ring-surface" />
     </div>
   );
 }
@@ -158,7 +158,7 @@ export function FacilityPhoto({ facility, editable, onChange }: { facility: Faci
                 type="button"
                 aria-pressed={view === v}
                 onClick={() => setView(v)}
-                className={clsx('rounded-full px-2.5 py-1 transition', view === v ? 'bg-white text-ink' : 'text-white/85 hover:text-white')}
+                className={clsx('rounded-full px-2.5 py-1 transition', view === v ? 'bg-white text-brand-950' : 'text-white/85 hover:text-white')}
               >
                 {v === 'photo' ? 'Photo' : 'Satellite'}
               </button>
@@ -171,7 +171,7 @@ export function FacilityPhoto({ facility, editable, onChange }: { facility: Faci
             <button
               type="button"
               onClick={() => input.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-ink shadow-sm transition hover:bg-white"
+              className="inline-flex items-center gap-1.5 rounded-full bg-surface/95 px-2.5 py-1 text-xs font-semibold text-ink shadow-sm transition hover:bg-surface"
             >
               <Camera className="size-3.5" aria-hidden />
               {facility.photoId ? 'Change photo' : 'Add photo'}
@@ -181,7 +181,7 @@ export function FacilityPhoto({ facility, editable, onChange }: { facility: Faci
                 type="button"
                 onClick={() => setConfirmRemove(true)}
                 aria-label="Remove photo"
-                className="rounded-full bg-white/95 p-1.5 text-stone-600 shadow-sm transition hover:bg-white hover:text-coral-700"
+                className="rounded-full bg-surface/95 p-1.5 text-stone-600 shadow-sm transition hover:bg-surface hover:text-coral-700"
               >
                 <Trash2 className="size-3.5" />
               </button>

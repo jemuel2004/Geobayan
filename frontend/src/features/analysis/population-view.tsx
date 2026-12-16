@@ -7,7 +7,7 @@ import { AreaPicker } from '@/components/area-picker';
 import { BarListChart } from '@/components/charts/bar-list-chart';
 import { ChartFrame } from '@/components/charts/chart-frame';
 import { ScatterPlot } from '@/components/charts/scatter-plot';
-import type { AreaMetric } from '@/components/map/area-facility-map';
+import type { AreaMetric } from '@/components/map/area-metrics';
 import { Card, CardHeader } from '@/components/ui/card';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/feedback';
@@ -16,7 +16,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
 import { StatTile } from '@/components/ui/stat-tile';
 import { qs, useApi } from '@/lib/api';
-import { formatCompact, formatNumber, LEVEL_LABEL } from '@/lib/format';
+import { formatCompact, formatNumber, LEVEL_LABEL, placeName } from '@/lib/format';
 import type { AreaStatRow, AreaStatsSummary, BoundaryProps, FeatureCollection } from '@/lib/types';
 import { useAreaScope } from './use-area-scope';
 
@@ -48,7 +48,7 @@ export function PopulationView() {
   const shortfall = useMemo(
     () =>
       rows
-        .map((r) => ({ label: r.name, value: r.needs.reduce((s, n) => s + (n.shortfall ?? 0), 0) }))
+        .map((r) => ({ label: placeName(r.name, r.level).name, full: r.name, value: r.needs.reduce((s, n) => s + (n.shortfall ?? 0), 0) }))
         .filter((r) => r.value > 0)
         .sort((a, b) => b.value - a.value)
         .slice(0, 20),
@@ -68,6 +68,7 @@ export function PopulationView() {
       key: `need:${t.code}`,
       header: `${t.name} (have / need)`,
       align: 'right' as const,
+      className: 'min-w-36',
       sortValue: (r: AreaStatRow) => r.needs.find((n) => n.code === t.code)?.shortfall ?? null,
       render: (r: AreaStatRow) => {
         const n = r.needs.find((x) => x.code === t.code);
@@ -86,10 +87,10 @@ export function PopulationView() {
       <PageHeader
         title="Population"
         description={
-          <span className="inline-flex items-center gap-1.5">
+          <>
             People compared with the services around them.
             <InfoTip label="About shortfalls">Shortfalls use the planning threshold (people per facility) set for each category in Settings.</InfoTip>
-          </span>
+          </>
         }
         icon={<Users />}
       />
@@ -121,7 +122,7 @@ export function PopulationView() {
             />
           </section>
           {rows.length === 0 ? (
-            <EmptyState title="No areas to compare" className="rounded-2xl border border-stone-200 bg-white" />
+            <EmptyState title="No areas to compare" className="rounded-2xl border border-stone-200 bg-surface" />
           ) : (
             <>
               <div className="grid items-start gap-5 xl:grid-cols-2">
@@ -145,10 +146,10 @@ export function PopulationView() {
                 </Card>
                 <ChartFrame
                   title={
-                    <span className="inline-flex items-center gap-1.5">
+                    <>
                       Population and facilities
                       <InfoTip label="Reading the chart">Each dot is an area. Areas below the trend may be under-served.</InfoTip>
-                    </span>
+                    </>
                   }
                   table={
                     <DataTable

@@ -54,8 +54,11 @@ Recommended for research use: report a **sensitivity analysis** (e.g. ranks unde
 
 ## 5. Map classification and color
 
-- Choropleths use quantile classes (up to five) of the areas currently shown, with duplicate class breaks removed, on a single-hue light-to-dark scale. Shading therefore compares areas *within the current view*; the legend lists the class limits.
-- Distance bands (under 1 km, 1–2, 2–5, 5–10, 10 km or more) use an ordered single-hue scale. The same colors are used on the map and in the chart.
+- Choropleths use quantile classes (up to five) of the areas currently shown, with duplicate class breaks removed, on a single-hue scale: the more, the darker by day and the lighter by night. Shading therefore compares areas *within the current view*; the legend lists the class limits.
+- In 3D, areas are also raised in proportion to their value. A value more than twice the next one would make all others look flat (the density of Metro Manila, for example), so at most one area in twenty, and only among five areas or more, is drawn at full height instead of its true one, and the legend says so.
+- Seen from far away, facilities appear as counted groups (facilities in service); closer up, or when a single service is analysed, every facility has its own point.
+- The 3D model of the country adds up facilities and residents in equal hexagonal cells, 12 km from side to side. Residents count where the representative point of their barangay lies. Cells outside every city and municipality are left out.
+- Distance bands (under 1 km, 1–2, 2–5, 5–10, 10 km or more) use an ordered single-hue scale. The same colors are used on the map and in the chart. Printed pages always use the colors of the day.
 - Facility maps color at most **three** service groups at a time (the limit at which categorical colors stay distinguishable for people with color-vision deficiencies); other facilities are drawn in gray. Need classes and facility status always pair their color with an icon and a text label.
 - Every chart has a table view with the exact values.
 

@@ -504,7 +504,7 @@ function ImportFlow({ onClose, dataset: fixed = null, kind: hint = null, onDone 
             <p className="mb-2 text-[13px] font-semibold text-stone-700">Imported in this order, automatically</p>
             <ol className="grid gap-2 sm:grid-cols-3">
               {KIND_ORDER.map((k, i) => (
-                <li key={k} className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-inset ring-stone-200/80">
+                <li key={k} className="flex items-center gap-3 rounded-2xl bg-surface p-3 ring-1 ring-inset ring-stone-200/80">
                   <IconTile icon={KIND_INFO[k].icon} accent={KIND_INFO[k].accent} size="sm" />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink">

@@ -6,14 +6,16 @@ GeoBayan maps community facilities (health, education, safety and DRRM, governme
 
 | Feature | Where |
 |---|---|
-| Interactive GIS visualization (vector tiles, drill-down choropleths; Streets, Satellite, Hybrid, Terrain, Light and Dark basemaps) | Public *Explore map*, admin *GIS map*, every map's layers button |
+| Interactive maps in 3D and 2D: drill-down from region to barangay with areas raised by their value, buildings and terrain; Streets, Satellite, Hybrid, Terrain, Light and Dark basemaps | Public *Explore map*, admin *GIS map*, every map's 2D / 3D and layers buttons |
+| 3D model of the whole country: the published facilities, or the residents, as columns on the real relief | Home page, sign-in page |
+| Day and night theme: follows the device until someone chooses | Button in the header of both portals and on the sign-in page |
 | Dataset management: import, clean, de-duplicate, publish | Admin *Datasets*, *Facilities*; `gis-processing/` pipeline |
 | Infrastructure analytics: distribution, density, mix of services | Admin *Infrastructure* |
 | Accessibility analysis: nearest facility, coverage within a service radius, 2SFCA supply | Admin *Accessibility* |
 | Community gap analysis: Underserved Index ranking of barangays | Admin *Gap analysis* |
 | Population analysis: population vs infrastructure, planning-threshold shortfalls | Admin *Population* |
 | Reports: printable/PDF and CSV, stored as reproducible snapshots | Admin *Reports* |
-| Public portal: map, nearest facility, statistics, open data with licenses | `/`, `/explore`, `/statistics`, `/data` |
+| Public portal: map, nearest facility, statistics, open data with licenses and CSV downloads, the method explained on one real island | `/`, `/explore`, `/statistics`, `/data`, `/about` |
 | Admin portal: users and roles, settings, categories and thresholds, audit log | `/admin/...` |
 | Settings by section: my profile (HD profile photo), password, branding (custom logo), portal, map, analysis, categories, data quality, maintenance | `/admin/settings/<section>` |
 
@@ -31,13 +33,14 @@ Geobayan/
 │   │   │               public, settings, categories, audit
 │   │   ├── db/         pool, migrate.ts, seed.ts, demo-data.ts
 │   │   └── middleware/ auth (roles), errors, rate limits
-│   ├── tests/          unit tests (cleaning rules, scoring)
+│   ├── tests/          unit tests (cleaning rules, scoring, map tiles, sign-in …)
 │   └── Dockerfile
 ├── frontend/           Next.js + TypeScript web client (public + admin portals)
 │   ├── src/app/        routes: (public)/…, login, admin/…
 │   ├── src/features/   page views (dashboard, datasets, analysis, reports …)
-│   ├── src/components/ ui, layout, map (MapLibre), charts (Recharts)
-│   ├── src/lib/        API client, auth, palette, formatting, types
+│   ├── src/components/ ui, layout, map (MapLibre), relief (3D model), charts (Recharts)
+│   ├── src/lib/        API client, auth, theme, map style, palette, formatting, types
+│   ├── scripts/        draw the pictures and outlines under src/ from the data
 │   └── Dockerfile
 ├── gis-processing/     Python + GeoPandas batch pipeline
 │   ├── geobayan_etl/   extract (OSM Overpass / .pbf), transform (clean, dedupe),
@@ -110,7 +113,7 @@ npm run dev                   # http://localhost:3000
 
 Sign in at <http://localhost:3000/login> with `admin@geobayan.local` / `GeoBayan2026` (development default; change it in *Settings > Password*, or set `ADMIN_EMAIL`/`ADMIN_PASSWORD` before seeding).
 
-The embedded database cannot generate vector tiles (no protobuf support), so maps automatically fall back to GeoJSON. On PostGIS proper (Docker image, managed PostgreSQL) vector tiles are used.
+The maps work the same on every database: PostGIS writes the vector tiles itself where it can, and the API writes them where it cannot (the embedded database has no protobuf support).
 
 ### Option B: Docker Compose
 
@@ -188,5 +191,5 @@ cd gis-processing && pip install -r requirements-dev.txt && pytest
 - **Planning thresholds** (service radius, people per facility) are configurable defaults, not official standards. Review them against current DOH, DepEd, BFP, PNP and DILG guidance in *Settings*.
 - **Distances are straight-line** from a barangay's representative point; road travel is longer.
 - **Demo data is synthetic.** It is flagged in the database, marked "Demo" in the dataset lists and excluded from the record target. Remove it with `npm run db:demo:remove` (in `backend/`) or by deleting the three "DEMO" datasets in the admin portal.
-- **Basemap tiles**: the default OpenStreetMap tile server is for light use only; configure a tile provider for production (see `frontend/.env.example`).
+- **Basemaps need no API key.** GeoBayan draws its own map from the open vector tiles of OpenFreeMap; Satellite and Hybrid use Esri World Imagery, and the elevation is the Terrain Tiles dataset on AWS Open Data. Sources and terms: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md#map-services). To use a map of your own, see `frontend/.env.example`.
 - Map data © OpenStreetMap contributors (ODbL).

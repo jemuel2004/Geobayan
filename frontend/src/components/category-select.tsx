@@ -62,7 +62,7 @@ export function CategoryChecklist({
       {byGroup(categories, groups).map(({ group, items }) => (
         <fieldset key={group.code}>
           <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">{group.name}</legend>
-          <div className="space-y-1">
+          <div className="flex flex-col items-start">
             {items.map((c) => (
               <Checkbox key={c.code} label={c.name} checked={value.includes(c.code)} onChange={() => toggle(c.code)} />
             ))}

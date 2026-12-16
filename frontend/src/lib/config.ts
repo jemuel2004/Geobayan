@@ -18,9 +18,14 @@ export const DIRECT_API_URL = `${API_ORIGIN}/api`;
 /** Public URL of an uploaded image (profile picture, logo). Ids change on every upload, so it caches forever. */
 export const mediaUrl = (id: string) => `${DIRECT_API_URL}/media/${id}`;
 
+/** A map style of the deployment's own choice, shown as "Streets" instead of GeoBayan's map (lib/map-style.ts). */
 export const MAP_STYLE_URL = process.env.NEXT_PUBLIC_MAP_STYLE_URL || '';
-export const RASTER_TILES_URL =
-  process.env.NEXT_PUBLIC_RASTER_TILES_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_RASTER = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const rasterUrl = process.env.NEXT_PUBLIC_RASTER_TILES_URL || '';
+/** The same with picture tiles. The OpenStreetMap address does not count: older setups have it as a default value. */
+export const OWN_RASTER_URL = rasterUrl === OSM_RASTER ? '' : rasterUrl;
+/** Picture tiles for when the vector tiles cannot be reached. */
+export const RASTER_TILES_URL = OWN_RASTER_URL || OSM_RASTER;
 export const RASTER_ATTRIBUTION = process.env.NEXT_PUBLIC_RASTER_ATTRIBUTION || '© OpenStreetMap contributors';
 
 /** Default map view of the Philippines when settings are not loaded yet. */

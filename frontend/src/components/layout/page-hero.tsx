@@ -1,29 +1,33 @@
+import clsx from 'clsx';
 import type { ReactNode } from 'react';
-import { TopoLines } from '@/components/decor/topo-lines';
+import { CoastEdge } from '@/components/decor/coast-edge';
 
 /**
- * Dark ocean band that opens inner public pages (the header floats over it). Plain type on the brand color with a faint
- * contour pattern; the title is not animated, so it shows at once.
+ * Opens an inner public page: the sea of the 3D model (the header floats on it) down to a real coast, where the page
+ * begins. The title is not animated, so it shows at once.
  */
 export function PageHero({
-  eyebrow,
   title,
   description,
+  picture,
   children,
 }: {
-  eyebrow: string;
   title: ReactNode;
   description?: ReactNode;
+  /** Beside the text on wide screens, between the description and the rest on others. */
+  picture?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden bg-brand-950 pb-20 pt-28 text-white sm:pt-32">
-      <TopoLines className="absolute inset-0 h-full w-full text-white/[0.045]" animate={false} />
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
-        <p className="text-sm font-semibold text-sun-300">{eyebrow}</p>
-        <h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-[-0.02em] sm:text-5xl">{title}</h1>
-        {description ? <p className="mt-4 max-w-xl text-lg leading-relaxed text-white/70">{description}</p> : null}
-        {children}
+    <section data-sea="" className={clsx('relative overflow-x-clip pt-[104px] sm:pt-32', picture ? 'pb-[clamp(104px,12.5vw,240px)]' : 'pb-[clamp(92px,10vw,190px)]')}>
+      <CoastEdge />
+      <div className={clsx('relative mx-auto max-w-7xl px-4 sm:px-6', picture && 'lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-14')}>
+        <div>
+          <h1 className="max-w-3xl text-balance text-[min(9.4vw,56px)] font-semibold leading-[1.04] tracking-[-0.03em] text-ink">{title}</h1>
+          {description ? <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-stone-600 sm:text-lg sm:leading-relaxed">{description}</p> : null}
+        </div>
+        {picture ? <div className="has-[[data-failed]]:hidden max-lg:mt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">{picture}</div> : null}
+        {children ? <div>{children}</div> : null}
       </div>
     </section>
   );

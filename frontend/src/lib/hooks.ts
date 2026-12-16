@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useApi } from './api';
 import type { Category, Group, PublicConfig } from './types';
 
@@ -28,6 +28,19 @@ export function useMediaQuery(query: string): boolean {
     return () => mq.removeEventListener('change', update);
   }, [query]);
   return matches;
+}
+
+/** Whether an element has been within `margin` of the screen: what is far down the page can wait until then. */
+export function useCameNear(ref: RefObject<Element | null>, margin = '400px'): boolean {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || near) return;
+    const sight = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: margin });
+    sight.observe(el);
+    return () => sight.disconnect();
+  }, [ref, margin, near]);
+  return near;
 }
 
 export function useDebounced<T>(value: T, delay = 300): T {

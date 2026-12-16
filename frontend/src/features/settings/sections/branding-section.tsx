@@ -73,13 +73,13 @@ export function BrandingSection() {
       <Card>
         <CardHeader
           title={
-            <span className="inline-flex items-center gap-1.5">
+            <>
               Logo
               <InfoTip label="Logo guidelines">
                 PNG, JPG, WebP or SVG. A transparent PNG or an SVG at least 512 px wide looks best. You can crop it before saving; it is
                 stored losslessly at up to {LOGO_MAX} px.
               </InfoTip>
-            </span>
+            </>
           }
           subtitle="Header, sidebar, sign-in page, reports and browser tab"
         />
@@ -137,6 +137,7 @@ export function BrandingSection() {
             <input
               ref={input}
               type="file"
+              aria-label="Logo file"
               accept={LOGO_ACCEPT}
               className="sr-only"
               tabIndex={-1}

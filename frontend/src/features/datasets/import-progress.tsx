@@ -30,7 +30,7 @@ export function ProgressBar({ value, label, className }: { value: number; label:
   const pct = Math.round(Math.min(Math.max(value, 0), 1) * 100);
   return (
     <div
-      className={clsx('h-1.5 overflow-hidden rounded-full bg-white ring-1 ring-inset ring-brand-100', className)}
+      className={clsx('h-1.5 overflow-hidden rounded-full bg-surface ring-1 ring-inset ring-brand-100', className)}
       role="progressbar"
       aria-valuenow={pct}
       aria-valuemin={0}

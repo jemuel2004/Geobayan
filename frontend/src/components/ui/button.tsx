@@ -11,9 +11,9 @@ const base =
 const variants: Record<Variant, string> = {
   primary: 'bg-brand-600 text-white shadow-sm shadow-brand-900/20 hover:bg-brand-700',
   accent: 'bg-coral-500 text-white shadow-sm shadow-coral-700/25 hover:bg-coral-600',
-  secondary: 'border border-stone-200 bg-white text-stone-700 shadow-xs hover:border-stone-300 hover:bg-sand-50 hover:text-stone-900',
+  secondary: 'border border-stone-200 bg-surface text-stone-700 shadow-xs hover:border-stone-300 hover:bg-sand-50 hover:text-stone-900',
   ghost: 'text-stone-600 hover:bg-sand-100 hover:text-stone-900',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
+  danger: 'bg-[#c8322f] text-white hover:bg-[#ab2724]',
   light: 'bg-white/10 text-white ring-1 ring-inset ring-white/25 backdrop-blur hover:bg-white/20',
 };
 const sizes: Record<Size, string> = {

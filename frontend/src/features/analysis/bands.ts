@@ -1,6 +1,6 @@
 import { NO_FACILITY, ORDINAL } from '@/lib/palette';
 
-/** Distance bands (same keys as the backend). Ordered bins use the ordinal blue ramp. */
+/** Distance bands (same keys as the backend). Ordered bins use the ordinal ramp. */
 export const BANDS = [
   { key: '0-1', label: 'Under 1 km', max: 1000, color: ORDINAL[0] },
   { key: '1-2', label: '1 to 2 km', max: 2000, color: ORDINAL[1] },

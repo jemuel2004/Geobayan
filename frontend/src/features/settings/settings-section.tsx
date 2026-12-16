@@ -33,7 +33,7 @@ export function SettingsSection({ slug }: { slug: SettingsSlug }) {
   const { can } = useAuth();
   if (sectionBySlug(slug)?.adminOnly && !can('admin')) {
     return (
-      <EmptyState icon={<Lock />} title="Administrators only" className="rounded-2xl border border-stone-200 bg-white">
+      <EmptyState icon={<Lock />} title="Administrators only" className="rounded-2xl border border-stone-200 bg-surface">
         Ask an administrator to run these tasks.
       </EmptyState>
     );

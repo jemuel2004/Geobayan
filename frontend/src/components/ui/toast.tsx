@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             data-leaving={t.leaving || undefined}
             className={clsx(
-              'gb-toast pointer-events-auto flex items-start gap-2 rounded-lg border bg-white px-3 py-2.5 text-sm shadow-lg',
+              'gb-toast pointer-events-auto flex items-start gap-2 rounded-lg border bg-surface px-3 py-2.5 text-sm shadow-lg',
               t.tone === 'success' ? 'border-green-200' : 'border-red-200',
             )}
           >

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { CategoryChecklist } from '@/components/category-select';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Alert, LoadingBlock } from '@/components/ui/feedback';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, Slider } from '@/components/ui/field';
 import { formatPercent } from '@/lib/format';
 import { useCategories } from '@/lib/hooks';
 import { SERIES, STATUS } from '@/lib/palette';
@@ -54,16 +54,14 @@ export function AnalysisSection() {
                 <span className="tabular text-sm font-semibold text-ink">{weights[c.key].toFixed(2)}</span>
               </div>
               <p className="text-xs text-stone-500">{c.text}</p>
-              <input
+              <Slider
                 id={`w-${c.key}`}
-                type="range"
                 min={0}
                 max={1}
                 step={0.05}
                 disabled={!editable}
                 value={weights[c.key]}
                 onChange={(e) => set('analysis.gap_weights', { ...weights, [c.key]: Number(e.target.value) })}
-                className="mt-2 w-full accent-brand-600"
               />
             </div>
           ))}
@@ -72,7 +70,7 @@ export function AnalysisSection() {
             <p className="mb-2 text-[13px] font-semibold text-stone-700">Share of the index</p>
             {total > 0 ? (
               <>
-                <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-white">
+                <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-surface">
                   {COMPONENTS.map((c, i) =>
                     weights[c.key] > 0 ? (
                       <span key={c.key} style={{ width: `${(weights[c.key] / total) * 100}%`, background: SERIES[i] }} title={`${c.label}: ${formatPercent(weights[c.key] / total, 0)}`} />
@@ -137,7 +135,7 @@ function NeedScale({ moderate, high }: { moderate: number; high: number }) {
   ];
   return (
     <div>
-      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-white">
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-surface">
         {bands.map((b) => (b.to > b.from ? <span key={b.label} style={{ width: `${(b.to - b.from) * 100}%`, background: b.color }} /> : null))}
       </div>
       <div className="mt-2 flex text-xs text-stone-600">

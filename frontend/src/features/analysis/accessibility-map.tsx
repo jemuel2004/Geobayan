@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
+import { ShadingLegend } from '@/components/map/area-legends';
 import { ChoroplethLayer } from '@/components/map/choropleth-layer';
 import { FacilityLayer } from '@/components/map/facility-layer';
 import { LegendBar, MapLegend } from '@/components/map/map-legend';
 import { MapView } from '@/components/map/map-view';
 import { OverlayLayer } from '@/components/map/overlay-layer';
-import { formatDistance } from '@/lib/format';
-import { SERIES } from '@/lib/palette';
+import { formatDistance, formatRadius } from '@/lib/format';
+import { DOT } from '@/lib/palette';
 import type { BarangayAccessRow, BoundaryProps, FeatureCollection } from '@/lib/types';
 import { BANDS, bandOf, NONE_BAND } from './bands';
 
@@ -22,9 +23,6 @@ export interface AccessibilityMapProps {
   showServiceAreas: boolean;
   selected: string | null;
   onSelect: (code: string) => void;
-  vectorTiles: boolean;
-  clusterBelowZoom: number;
-  dataVersion: number;
 }
 
 export default function AccessibilityMap(props: AccessibilityMapProps) {
@@ -43,52 +41,47 @@ export default function AccessibilityMap(props: AccessibilityMapProps) {
     { label: NONE_BAND.label, color: NONE_BAND.color, shape: 'square' as const },
   ];
   const pointLegend = [
-    { label: props.categoryName, color: SERIES[0] },
+    { label: props.categoryName, color: DOT },
     ...(props.showServiceAreas
-      ? [{ label: `Within ${formatDistance(props.radiusM)} of a facility`, color: SERIES[0], shape: 'ring' as const }]
+      ? [{ label: `Within ${formatRadius(props.radiusM)} of a facility`, color: DOT, shape: 'ring' as const }]
       : []),
   ];
 
   return (
-    <>
-      <MapView threeD className="h-[480px] w-full">
-        <ChoroplethLayer
-          id="access-areas"
-          data={props.boundaries}
-          fillFor={fillFor}
-          heightFor={heightFor}
-          fillOpacity={0.7}
-          selectedCode={props.selected}
-          onSelect={(p) => props.onSelect(p.psgc_code)}
-          tooltip={(p) => {
-            const r = byCode.get(p.psgc_code);
-            if (!r) return p.name;
-            return r.distanceM === null
-              ? `${p.name}: no ${props.categoryName.toLowerCase()} found`
-              : `${p.name}: nearest ${formatDistance(r.distanceM)} (${r.nearestName ?? 'unnamed'})`;
-          }}
-        />
-        <OverlayLayer id="service-areas" data={props.serviceAreas} color={SERIES[0]} visible={props.showServiceAreas} />
-        <FacilityLayer
-          scope="admin"
-          categories={categories}
-          highlightGroups={highlight}
-          showOthers={false}
-          cluster={false}
-          vectorTiles={props.vectorTiles}
-          clusterBelowZoom={props.clusterBelowZoom}
-          dataVersion={props.dataVersion}
-        />
-      </MapView>
-      <LegendBar>
-        <MapLegend
-          variant="inline"
-          title="Distance to nearest facility"
-          items={bandLegend}
-          note="Measured from a representative point of each barangay (straight line)."
-        />
-        <MapLegend variant="inline" title="On the map" items={pointLegend} />
-      </LegendBar>
-    </>
+    <MapView
+      threeD
+      className="h-[480px] w-full"
+      footer={
+        <LegendBar>
+          <ShadingLegend title="Distance to nearest facility" items={bandLegend} note="Measured from a representative point of each barangay (straight line)." />
+          <MapLegend variant="inline" title="On the map" items={pointLegend} />
+        </LegendBar>
+      }
+    >
+      <ChoroplethLayer
+        id="access-areas"
+        data={props.boundaries}
+        fillFor={fillFor}
+        heightFor={heightFor}
+        selectedCode={props.selected}
+        onSelect={(p) => props.onSelect(p.psgc_code)}
+        tooltip={(p) => {
+          const r = byCode.get(p.psgc_code);
+          if (!r) return p.name;
+          return r.distanceM === null
+            ? `${p.name}: no ${props.categoryName.toLowerCase()} found`
+            : `${p.name}: nearest ${formatDistance(r.distanceM)} (${r.nearestName ?? 'unnamed'})`;
+        }}
+      />
+      <OverlayLayer id="service-areas" data={props.serviceAreas} color={DOT} visible={props.showServiceAreas} />
+      <FacilityLayer
+        scope="admin"
+        categories={categories}
+        highlightGroups={highlight}
+        plain
+        showOthers={false}
+        cluster={false}
+      />
+    </MapView>
   );
 }

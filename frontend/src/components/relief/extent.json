@@ -1,0 +1,11 @@
+{
+  "west": 114.0,
+  "east": 127.4,
+  "south": 4.2,
+  "north": 21.6,
+  "coast": 0.3,
+  "shore": 0.08,
+  "seaKm": 90,
+  "topM": 3000,
+  "gamma": 0.6
+}

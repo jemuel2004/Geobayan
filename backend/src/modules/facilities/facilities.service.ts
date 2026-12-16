@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { query, queryOne, type Queryable } from '../../db/pool.js';
+import { toCsv } from '../../utils/csv.js';
 import { notFound } from '../../utils/http-error.js';
 import { ancestorColumn, PUBLIC_FACILITY_FILTER, resolveArea } from '../boundaries/boundaries.service.js';
 
@@ -7,7 +8,7 @@ export const FACILITY_DETAIL_SQL = `
   SELECT f.id, f.name, f.category_code AS "categoryCode", c.name AS "categoryName", c.group_code AS "groupCode",
          g.name AS "groupName", f.source, f.source_id AS "sourceId", f.address, f.status, f.is_verified AS "isVerified",
          f.capacity, f.attributes, round(ST_Y(f.geom)::numeric, 7) AS lat, round(ST_X(f.geom)::numeric, 7) AS lon,
-         f.barangay_psgc AS "barangayPsgc", b.name AS "barangayName", m.name AS "municipalityName",
+         f.barangay_psgc AS "barangayPsgc", b.name AS "barangayName", f.municipality_psgc AS "municipalityPsgc", m.name AS "municipalityName",
          p.name AS "provinceName", r.name AS "regionName",
          f.dataset_id AS "datasetId", d.name AS "datasetName", d.source_name AS "datasetSource",
          d.license AS "datasetLicense", d.attribution AS "datasetAttribution",
@@ -41,6 +42,7 @@ export interface FacilityListFilter {
   status?: string;
   verified?: boolean;
   unassigned?: boolean;
+  unnamed?: boolean;
   page: number;
   pageSize: number;
   sort: 'name' | 'updated' | 'category';
@@ -60,6 +62,7 @@ export async function listFacilities(filter: FacilityListFilter, publicOnly: boo
   if (filter.status) add('f.status = $?', filter.status);
   if (filter.verified !== undefined) add('f.is_verified = $?', filter.verified);
   if (filter.unassigned) where.push('f.barangay_psgc IS NULL');
+  if (filter.unnamed) where.push('f.name IS NULL');
   if (filter.area) {
     const area = await resolveArea(filter.area);
     add(`f.${ancestorColumn(area.level)} = $?`, area.psgcCode);
@@ -90,7 +93,46 @@ export async function listFacilities(filter: FacilityListFilter, publicOnly: boo
   return { data: rows.rows, total: total?.n ?? 0, page: filter.page, pageSize: filter.pageSize };
 }
 
-/** Points inside a bounding box (map fallback when vector tiles are unavailable). */
+/** Every published facility of one area as a table (at most a region: about 13,000 rows), each with its source and license. */
+export async function facilitiesCsv(code: string): Promise<{ place: string; csv: string }> {
+  const area = await resolveArea(code);
+  const r = await query(
+    `SELECT f.id, f.name, c.name AS type, f.status, f.is_verified AS verified, f.address,
+            round(ST_Y(f.geom)::numeric, 6) AS latitude, round(ST_X(f.geom)::numeric, 6) AS longitude,
+            b.name AS barangay, f.barangay_psgc AS psgc, m.name AS municipality, p.name AS province, rg.name AS region,
+            d.source_name AS source, d.license
+       FROM facilities f
+       JOIN facility_categories c ON c.code = f.category_code
+       JOIN datasets d ON d.id = f.dataset_id AND d.is_published
+       LEFT JOIN admin_boundaries b ON b.psgc_code = f.barangay_psgc
+       LEFT JOIN admin_boundaries m ON m.psgc_code = f.municipality_psgc
+       LEFT JOIN admin_boundaries p ON p.psgc_code = f.province_psgc
+       LEFT JOIN admin_boundaries rg ON rg.psgc_code = f.region_psgc
+      WHERE f.${ancestorColumn(area.level)} = $1
+      ORDER BY c.sort_order, f.name NULLS LAST, f.id`,
+    [area.psgcCode],
+  );
+  const csv = toCsv(r.rows, [
+    { key: 'id', label: 'ID' },
+    { key: 'name', label: 'Name' },
+    { key: 'type', label: 'Type' },
+    { key: 'status', label: 'Status' },
+    { key: 'verified', label: 'Verified by the LGU' },
+    { key: 'address', label: 'Address' },
+    { key: 'latitude', label: 'Latitude' },
+    { key: 'longitude', label: 'Longitude' },
+    { key: 'barangay', label: 'Barangay' },
+    { key: 'psgc', label: 'Barangay PSGC code' },
+    { key: 'municipality', label: 'City or municipality' },
+    { key: 'province', label: 'Province' },
+    { key: 'region', label: 'Region' },
+    { key: 'source', label: 'Source' },
+    { key: 'license', label: 'License' },
+  ]);
+  return { place: area.name, csv };
+}
+
+/** Points inside a bounding box as GeoJSON, for other programs (the maps of the website use vector tiles). */
 export async function facilitiesInBbox(opts: {
   bbox: [number, number, number, number];
   categories?: string[];
@@ -129,7 +171,7 @@ export async function facilitiesInBbox(opts: {
 export async function searchFacilities(q: string, publicOnly: boolean, limit = 15) {
   const r = await query(
     `SELECT f.id, f.name, f.category_code AS "categoryCode", c.name AS "categoryName",
-            m.name AS "municipalityName", round(ST_Y(f.geom)::numeric, 6) AS lat, round(ST_X(f.geom)::numeric, 6) AS lon
+            f.municipality_psgc AS "municipalityPsgc", m.name AS "municipalityName", round(ST_Y(f.geom)::numeric, 6) AS lat, round(ST_X(f.geom)::numeric, 6) AS lon
        FROM facilities f
        JOIN facility_categories c ON c.code = f.category_code
        LEFT JOIN admin_boundaries m ON m.psgc_code = f.municipality_psgc

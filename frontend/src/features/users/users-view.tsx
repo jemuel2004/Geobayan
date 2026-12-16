@@ -268,7 +268,7 @@ export function UsersView() {
                 key: 'name',
                 header: 'Name',
                 render: (u) => (
-                  <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-3">
                     <UserAvatar
                       name={u.fullName}
                       avatarId={u.avatarId}
@@ -281,13 +281,13 @@ export function UsersView() {
                             : 'bg-gradient-to-br from-stone-300 to-stone-500'
                       }
                     />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-ink">
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-ink">
                         {u.fullName} {u.id === me?.id ? <span className="text-xs font-normal text-stone-500">(you)</span> : null}
-                      </p>
-                      <p className="text-xs text-stone-500">{u.email}</p>
-                    </div>
-                  </div>
+                      </span>
+                      <span className="block text-xs text-stone-500">{u.email}</span>
+                    </span>
+                  </span>
                 ),
               },
               { key: 'role', header: 'Role', render: (u) => <Badge tone={u.role === 'admin' ? 'brand' : 'neutral'}>{ROLE_INFO[u.role].label}</Badge> },
@@ -307,7 +307,7 @@ export function UsersView() {
               { key: 'login', header: 'Last sign-in', render: (u) => <span className="whitespace-nowrap text-stone-600">{formatDate(u.lastLoginAt)}</span> },
               {
                 key: 'actions',
-                header: '',
+                header: <span className="sr-only">Actions</span>,
                 render: (u) =>
                   u.id !== me?.id ? (
                     <div className="flex justify-end gap-1">

@@ -7,12 +7,15 @@ import { LEVEL_LABEL } from '@/lib/format';
 import type { AreaDetail, AreaOption, Level } from '@/lib/types';
 
 const DEPTH: Record<Level, number> = { region: 1, province: 2, municipality: 3, barangay: 4 };
+/** What the next box lists, inside an area of this level. */
+const WITHIN: Record<Level, string> = { region: 'Province or city', province: 'City or municipality', municipality: 'Barangay', barangay: 'Area' };
 
 function LevelSelect({
   parent,
   value,
   onChange,
   prefix,
+  label,
   placeholder,
   onOptions,
 }: {
@@ -20,6 +23,7 @@ function LevelSelect({
   value: string;
   onChange: (code: string) => void;
   prefix: string;
+  label: string;
   placeholder: string;
   onOptions: (options: AreaOption[]) => void;
 }) {
@@ -29,7 +33,7 @@ function LevelSelect({
   if (!isLoading && parent && options.length === 0) return null;
   const grouped = options.some((o) => o.level !== options[0]?.level);
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} disabled={isLoading} aria-label={placeholder} className="w-auto min-w-44 max-w-72">
+    <Select value={value} onChange={(e) => onChange(e.target.value)} disabled={isLoading} aria-label={label} className="w-full sm:w-auto sm:min-w-44 sm:max-w-72">
       <option value="">{isLoading ? 'Loading…' : placeholder}</option>
       {options.map((o) => (
         <option key={o.psgcCode} value={o.psgcCode}>
@@ -118,11 +122,12 @@ export function AreaPicker({
         value={chain[depth] ?? ''}
         onChange={(code) => select(depth, code)}
         prefix={prefix}
+        label={parentLevel ? WITHIN[parentLevel] : 'Region'}
         placeholder={depth === 0 ? nationalLabel : `All of ${parentLevel ? LEVEL_LABEL[parentLevel].toLowerCase() : 'area'}`}
         onOptions={rememberLevels}
       />,
     );
   }
 
-  return <div className="flex flex-wrap items-center gap-2">{selects}</div>;
+  return <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{selects}</div>;
 }

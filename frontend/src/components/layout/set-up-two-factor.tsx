@@ -31,7 +31,7 @@ export function SetUpTwoFactor({ name, onSignOut }: { name: string; onSignOut: (
             Your administrator requires a code from your phone after your password. Set it up once; from then on you type the code your app shows each time you
             sign in.
           </p>
-          <div className="mt-6 rounded-2xl border border-stone-200/80 bg-white p-5 shadow-soft">
+          <div className="mt-6 rounded-2xl border border-stone-200/80 bg-surface p-5 shadow-soft">
             <TwoFactorSetup onDone={() => undefined} />
           </div>
         </div>

@@ -68,13 +68,13 @@ export function CategoriesSection() {
       <Card className="overflow-hidden">
         <CardHeader
           title={
-            <span className="inline-flex items-center gap-1.5">
+            <>
               Facility categories
               <InfoTip label="About these values">
                 Service radius drives coverage analysis; people per facility drives supply and shortfall. Review them against current DOH, DepEd,
                 BFP, PNP and DILG standards.
               </InfoTip>
-            </span>
+            </>
           }
           subtitle="Radius (m) · people per facility · active"
         />
@@ -97,7 +97,7 @@ export function CategoriesSection() {
                 </div>
               ),
             },
-            { key: 'count', header: 'Facilities', align: 'right', render: (c) => formatNumber(c.facilityCount ?? 0) },
+            { key: 'count', header: 'Facilities', align: 'right', className: 'max-sm:hidden', render: (c) => formatNumber(c.facilityCount ?? 0) },
             {
               key: 'edit',
               header: 'Radius · per facility · active',

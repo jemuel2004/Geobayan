@@ -36,7 +36,7 @@ export function StatTile({
 }) {
   const numeric = typeof value === 'number' || value === null || value === undefined;
   return (
-    <div className={clsx('rounded-2xl border border-sand-200 bg-white p-4 sm:p-5', className)}>
+    <div className={clsx('rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5', className)}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm text-stone-600">{label}</p>
         {icon ? (

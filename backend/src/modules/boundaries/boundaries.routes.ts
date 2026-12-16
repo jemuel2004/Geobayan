@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { cached } from '../../utils/cache.js';
+import { sharedAnswer } from '../../utils/shared-answer.js';
 import { csvList, parse, psgcCode } from '../../utils/validation.js';
 import { boundaryGeoJson, getAreaDetail, LEVELS, listAreas, listChildren, searchAreas } from './boundaries.service.js';
 
@@ -29,7 +30,9 @@ export function createBoundariesRouter(publicOnly: boolean): Router {
       req.query,
     );
     const key = `boundaries:${publicOnly}:${q.level}:${q.parent ?? ''}:${(q.categories ?? []).join(',')}`;
-    const fc = await cached(key, 5 * 60_000, () => boundaryGeoJson({ ...q, publicOnly }));
+    // The portal's visitors never wait for a routine refresh of the shapes (see cached).
+    const fc = await cached(key, 5 * 60_000, () => boundaryGeoJson({ ...q, publicOnly }), publicOnly ? 6 * 60 * 60_000 : 0);
+    if (publicOnly) sharedAnswer(res, 300);
     res.json(fc);
   });
 

@@ -1,27 +1,28 @@
 'use client';
 
+import clsx from 'clsx';
+import { LocateFixed } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
+import { useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
-import { api } from '@/lib/api';
+import type { Place } from '@/components/map/numbered-pins';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { LoadProblem } from '@/components/ui/load-problem';
+import { errorMessage, insist } from '@/lib/api';
 import { formatDistance } from '@/lib/format';
-import { SERIES } from '@/lib/palette';
+import { useCameNear } from '@/lib/hooks';
 
-const NearestMap = dynamic(() => import('./nearest-map').then((m) => m.NearestMap), {
-  ssr: false,
-  loading: () => <div className="h-full w-full animate-pulse bg-sand-100" />,
-});
+const NearestMap = dynamic(() => import('./nearest-map').then((m) => m.NearestMap), { ssr: false });
 
 /** The example starts at a public building most Filipinos can picture. */
-const ORIGIN = { name: 'Quezon City Hall', lat: 14.6467, lng: 121.05 };
+const CITY_HALL = { name: 'Quezon City Hall', lat: 14.6467, lon: 121.05 };
 
-/** One row per service, colored like the map's default highlights: health, education, safety. */
 const SERVICES = [
-  { category: 'health_center', label: 'Health center', color: SERIES[0] },
-  { category: 'hospital', label: 'Hospital', color: SERIES[0] },
-  { category: 'school', label: 'School', color: SERIES[1] },
-  { category: 'police', label: 'Police station', color: SERIES[2] },
-  { category: 'fire_station', label: 'Fire station', color: SERIES[2] },
+  { category: 'health_center', label: 'Health center' },
+  { category: 'hospital', label: 'Hospital' },
+  { category: 'school', label: 'School' },
+  { category: 'police', label: 'Police station' },
+  { category: 'fire_station', label: 'Fire station' },
 ];
 
 interface Nearest {
@@ -33,59 +34,111 @@ interface Nearest {
   lon: number;
 }
 
+const NONE: Place[] = [];
+/** Farther than this from everything that is mapped, the visitor is not in the country. */
+const ABROAD_M = 80_000;
+
+const nearestOfEach = async ({ lat, lon }: Place) => {
+  const all = await Promise.all(
+    SERVICES.map((s) =>
+      insist<{ data: Nearest[] }>(`/public/nearest?lat=${lat.toFixed(5)}&lng=${lon.toFixed(5)}&category=${s.category}&limit=1`).then((r) => ({ ...s, hit: r.data[0] })),
+    ),
+  );
+  return all.filter((s): s is typeof s & { hit: Nearest } => Boolean(s.hit)).sort((a, b) => a.hit.distanceM - b.hit.distanceM);
+};
+
 /**
- * The portal's main question answered with live data: the nearest service of each kind from one place, on a small
- * map and as a ranked list. Every figure comes from the published datasets (GET /public/nearest).
+ * "Know what's near", answered on the spot with live data: the closest service of each kind from one place, first an
+ * example, then the visitor's own location.
  */
 export function NearestPreview() {
-  const { data, error } = useSWR('home:nearest-preview', () =>
-    Promise.all(
-      SERVICES.map((s) =>
-        api<{ data: Nearest[] }>(`/public/nearest?lat=${ORIGIN.lat}&lng=${ORIGIN.lng}&category=${s.category}&limit=1`).then((r) => ({ ...s, hit: r.data[0] ?? null })),
-      ),
-    ),
-    { revalidateOnFocus: false },
-  );
-  const rows = (data ?? []).filter((r) => r.hit).sort((a, b) => a.hit!.distanceM - b.hit!.distanceM);
-  const points = rows.map((r) => ({ lat: r.hit!.lat, lng: r.hit!.lon, color: r.color }));
+  const [origin, setOrigin] = useState<Place & { name: string }>(CITY_HALL);
+  const [locating, setLocating] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  // Far below the top of the page: the map and its data are loaded for those who scroll down to it.
+  const section = useRef<HTMLElement>(null);
+  const near = useCameNear(section);
+  const { data: rows, error } = useSWR(near ? ['home:nearest', origin.lat, origin.lon] : null, () => nearestOfEach(origin), { revalidateOnFocus: false, keepPreviousData: true });
+  const places = useMemo(() => rows?.map((r) => ({ lat: r.hit.lat, lon: r.hit.lon })) ?? NONE, [rows]);
 
-  if (error) return null;
+  const locate = () => {
+    const done = (message: string | null) => {
+      setNote(message);
+      setLocating(false);
+    };
+    const denied = () => done('Your browser did not share the location. You can choose a place on the map instead.');
+    if (!navigator.geolocation) return denied();
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        const here = { name: 'your location', lat: coords.latitude, lon: coords.longitude };
+        try {
+          const found = await nearestOfEach(here);
+          if (!found.length || found[0]!.hit.distanceM > ABROAD_M) return done(`You seem to be outside the Philippines, so this stays at ${origin.name}.`);
+          setOrigin(here);
+          done(null);
+        } catch (err) {
+          done(errorMessage(err));
+        }
+      },
+      denied,
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  };
+
   return (
-    <figure className="overflow-hidden rounded-2xl bg-white text-ink shadow-[0_30px_60px_-30px_rgb(0_0_0/0.55)] ring-1 ring-black/5">
-      <div className="relative h-48 sm:h-56">
-        <NearestMap origin={ORIGIN} points={points} className="h-full w-full" />
+    <section ref={section} className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-28">
+      <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr]">
+        <div>
+          <h2 className="text-balance text-3xl font-semibold leading-[1.1] text-ink sm:text-[44px]">Know what’s near.</h2>
+          <p className="mt-4 max-w-md text-[17px] leading-relaxed text-stone-600">
+            The closest service of each kind, from any point in the country. This is {origin.name}.
+          </p>
+        </div>
+
+        <div className="relative h-[min(88vw,420px)] overflow-hidden rounded-3xl ring-1 ring-sand-200 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-full lg:min-h-[500px]">
+          {near ? <NearestMap origin={origin} places={places} className="h-full w-full" /> : null}
+        </div>
+
+        <div>
+          {error ? <LoadProblem error={error} className="mb-6" /> : null}
+          <ol className={clsx('border-t border-sand-200', error && !rows && 'hidden')}>
+            {SERVICES.map((s, i) => {
+              const row = rows?.[i];
+              if (rows && !row) return null;
+              return (
+                <li key={row?.category ?? s.category} className="flex items-center gap-4 border-b border-sand-200 py-3">
+                  <span aria-hidden className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-brand-700 text-[13px] font-bold text-white dark:bg-sun-300 dark:text-brand-950">
+                    {i + 1}
+                  </span>
+                  {row ? (
+                    <>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold text-ink">{row.hit.name ?? `Unnamed ${row.hit.categoryName.toLowerCase()}`}</span>
+                        <span className="block text-sm text-stone-500">{row.label}</span>
+                      </span>
+                      <span className="tabular shrink-0 text-[15px] font-semibold text-ink">{formatDistance(row.hit.distanceM)}</span>
+                    </>
+                  ) : (
+                    <span className="h-4 flex-1 animate-pulse rounded bg-sand-200" />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Button size="lg" loading={locating} icon={<LocateFixed className="size-[18px]" aria-hidden />} onClick={locate}>
+              Use my location
+            </Button>
+            <ButtonLink href="/explore" size="lg" variant="secondary">
+              Choose on the map
+            </ButtonLink>
+          </div>
+          <p role="status" className="mt-3 min-h-5 text-sm text-stone-600">
+            {note ?? 'Distances are in a straight line.'}
+          </p>
+        </div>
       </div>
-      <figcaption className="flex items-baseline justify-between gap-3 border-b border-sand-200 px-5 pb-3 pt-4">
-        <span>
-          <span className="block text-[15px] font-semibold">Nearest services</span>
-          <span className="block text-[13px] text-stone-500">from {ORIGIN.name}</span>
-        </span>
-        <span className="text-xs text-stone-400">Straight-line distance</span>
-      </figcaption>
-      <ol className="divide-y divide-sand-100">
-        {data
-          ? rows.map((r) => (
-              <li key={r.category} className="flex items-center gap-3 px-5 py-2.5">
-                <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: r.color }} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400">{r.label}</span>
-                  <span className="block truncate text-sm font-medium">{r.hit!.name ?? `Unnamed ${r.hit!.categoryName.toLowerCase()}`}</span>
-                </span>
-                <span className="tabular shrink-0 text-sm font-semibold">{formatDistance(r.hit!.distanceM)}</span>
-              </li>
-            ))
-          : SERVICES.map((s) => (
-              <li key={s.category} className="flex items-center gap-3 px-5 py-3" aria-hidden>
-                <span className="size-2.5 rounded-full bg-sand-200" />
-                <span className="h-3.5 flex-1 animate-pulse rounded bg-sand-100" />
-              </li>
-            ))}
-      </ol>
-      <div className="border-t border-sand-200 px-5 py-3">
-        <Link href="/explore" className="-my-2 inline-flex py-2 text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">
-          Try it from your own location →
-        </Link>
-      </div>
-    </figure>
+    </section>
   );
 }

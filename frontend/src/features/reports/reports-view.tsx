@@ -66,10 +66,10 @@ export function ReportsView() {
       <PageHeader
         title="Reports"
         description={
-          <span className="inline-flex items-center gap-1.5">
+          <>
             Printable reports that keep their results.
             <InfoTip label="About saved reports">Each report stores its results, so it stays reproducible after the data changes.</InfoTip>
-          </span>
+          </>
         }
         icon={<FileText />}
       />
@@ -89,7 +89,7 @@ export function ReportsView() {
                 </Select>
               </Field>
               {meta.needsArea ? (
-                <Field label="Area">
+                <Field label="Area" group>
                   <AreaPicker value={area} onChange={setArea} nationalLabel="Select a region" />
                 </Field>
               ) : null}
@@ -130,6 +130,7 @@ export function ReportsView() {
                 {
                   key: 'title',
                   header: 'Report',
+                  className: 'min-w-52',
                   render: (r) => (
                     <Link href={`/admin/reports/${r.id}`} className="font-medium text-brand-700 hover:underline">
                       {r.title}
@@ -140,7 +141,7 @@ export function ReportsView() {
                 { key: 'created', header: 'Created', render: (r) => <span className="whitespace-nowrap text-stone-600">{formatDate(r.createdAt)}{r.createdByName ? ` · ${r.createdByName}` : ''}</span> },
                 {
                   key: 'actions',
-                  header: '',
+                  header: <span className="sr-only">Actions</span>,
                   render: (r) => (
                     <div className="flex gap-1">
                       <Button size="sm" variant="ghost" icon={<Download className="size-3.5" />} onClick={() => downloadFile(`/reports/${r.id}/csv`, 'report.csv').catch((err) => notify(errorMessage(err), 'error'))}>

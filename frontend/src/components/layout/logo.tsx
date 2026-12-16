@@ -31,7 +31,7 @@ export function LogoMark({ className }: { className?: string }) {
  */
 export function BrandMark({ className, framed = false }: { className?: string; framed?: boolean }) {
   const { logoUrl, loaded } = useBranding();
-  if (!logoUrl) return <LogoMark className={clsx(className, !loaded && 'opacity-0')} />;
+  if (!logoUrl) return <LogoMark className={clsx(className, !loaded && 'gb-logo-wait')} />;
   return (
     <span
       className={clsx(
@@ -66,7 +66,7 @@ export function Logo({
   const showName = showNameOverride ?? branding.showName;
   const label = name || siteName;
   return (
-    <span className={clsx('inline-flex items-center gap-2 transition-opacity duration-300', !loaded && 'opacity-0', className)}>
+    <span className={clsx('inline-flex items-center gap-2 transition-opacity duration-300', !loaded && 'gb-logo-wait', className)}>
       {logoUrl ? (
         <span className={clsx('inline-flex h-9 shrink-0 items-center', light && 'rounded-xl bg-white px-1.5 py-1 shadow-sm')}>
           {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, already sized */}

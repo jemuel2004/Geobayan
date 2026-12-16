@@ -2,32 +2,40 @@
 
 import clsx from 'clsx';
 import { ArrowLeft, Eye, EyeOff, LoaderCircle, Smartphone } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState, ViewTransition, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { TopoLines } from '@/components/decor/topo-lines';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, ViewTransition, type FormEvent, type ReactNode } from 'react';
 import { Logo } from '@/components/layout/logo';
-import { CountUp } from '@/components/motion/count-up';
 import { PAGE_ENTER, PAGE_EXIT, SIGN_IN } from '@/components/motion/page-transition';
+import type { Frame, Pose } from '@/components/relief/scene';
 import { ButtonLink } from '@/components/ui/button';
 import { Alert } from '@/components/ui/feedback';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { ApiError, errorMessage, useApi } from '@/lib/api';
 import { useAuth, type CodeChallenge } from '@/lib/auth';
+import { useMediaQuery } from '@/lib/hooks';
 import type { Overview, User } from '@/lib/types';
+
+const ReliefMap = dynamic(() => import('@/components/relief/relief-map'), { ssr: false });
+
+/** The whole country, with open sea where the headline is; in the strip on phones Luzon alone, close up. */
+const frame = (w: number, h: number): Frame =>
+  h > 400 ? { x: w * 0.07, y: h * 0.13, width: w * 0.89, height: h * 0.81 } : { x: w * 0.06, y: h * 0.27, width: w * 1.04, height: Math.min(w * 1.42, 640) };
+const FROM_THE_EAST: Pose = { azimuth: 27, pitch: 49 };
 
 /** Only allow redirects back into the admin portal (no open redirects). */
 function safeNext(value: string | null): string {
   return value && value.startsWith('/admin') && !value.startsWith('//') ? value : '/admin';
 }
+/** Where to after signing in: the page that was asked for (?next=). Read only when needed, so the form is plain HTML. */
+const nextPath = () => safeNext(new URLSearchParams(window.location.search).get('next'));
 
 const inputClass =
-  'h-12 w-full rounded-xl border border-stone-300 bg-white px-4 text-[15px] text-ink transition placeholder:text-stone-400 hover:border-stone-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100';
+  'h-12 w-full rounded-xl border border-stone-300 bg-surface px-4 text-[15px] text-ink transition placeholder:text-stone-400 hover:border-stone-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100';
 
 /** How long the welcome shows before the panel opens into the portal. */
 const WELCOME_MS = 700;
-
-/** Position in the arrival sequence of a .gb-rise element (globals.css: 55ms apart). */
-const step = (i: number) => ({ '--i': i }) as CSSProperties;
 
 /** A ring and a tick that draw themselves (globals.css .gb-check). */
 function SuccessMark() {
@@ -73,8 +81,7 @@ function SubmitButton({ phase, firstName, label, busyLabel }: { phase: Phase; fi
 export function LoginView() {
   const { login, verifyCode, status } = useAuth();
   const router = useRouter();
-  const params = useSearchParams();
-  const next = safeNext(params.get('next'));
+  const isWide = useMediaQuery('(min-width: 1024px)');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -87,19 +94,18 @@ export function LoginView() {
   const [code, setCode] = useState('');
   const [recovery, setRecovery] = useState(false);
   const codeInput = useRef<HTMLInputElement>(null);
-  // The brand panel quotes the live national figures instead of feature bullets.
   const { data: summary } = useApi<{ data: Overview }>('/public/summary');
-  const totals = summary?.data.totals;
+  const { population, censusYear } = summary?.data.totals ?? {};
 
   // Opened with a session already running: straight into the portal, with the same hand-over as signing in.
   useEffect(() => {
-    if (status === 'authenticated' && phase === 'idle') router.replace(next, { transitionTypes: [SIGN_IN] });
-  }, [status, phase, next, router]);
+    if (status === 'authenticated' && phase === 'idle') router.replace(nextPath(), { transitionTypes: [SIGN_IN] });
+  }, [status, phase, router]);
 
   // Fetch the portal page while the person types, so it is ready the moment the password is accepted.
   useEffect(() => {
-    router.prefetch(next);
-  }, [router, next]);
+    router.prefetch(nextPath());
+  }, [router]);
 
   useEffect(() => {
     if (challenge) codeInput.current?.focus();
@@ -110,7 +116,7 @@ export function LoginView() {
     setPhase('done');
     // A moment to read the welcome, then the panel opens into the portal (see admin-shell.tsx).
     await new Promise((resolve) => setTimeout(resolve, WELCOME_MS));
-    router.replace(next, { transitionTypes: [SIGN_IN] });
+    router.replace(nextPath(), { transitionTypes: [SIGN_IN] });
   };
 
   const fail = (err: unknown) => {
@@ -169,76 +175,47 @@ export function LoginView() {
 
   return (
     <ViewTransition enter={PAGE_ENTER} exit={PAGE_EXIT} default="none">
-      <div className="flex min-h-dvh bg-plane">
-        {/* ---------------------------------------------------- brand panel */}
-        {/* Signing in, this panel narrows into the admin sidebar (same name in admin-shell.tsx), and back on sign-out. */}
+      <div className="relative flex min-h-dvh flex-col bg-plane lg:flex-row">
+        {/* ---------------------------------------------------- where people live */}
+        {/* Always night, so it can narrow into the admin sidebar when someone signs in (same name in admin-shell.tsx),
+            and open again on sign-out. On phones it is a strip above the form. */}
         <ViewTransition name="gb-panel" share="gb-morph" default="none">
-          <aside className="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-brand-950 p-12 text-white lg:flex xl:p-16">
-            <TopoLines
-              className="absolute inset-0 h-full w-full text-white/[0.05]"
-              centers={[
-                { x: 900, y: 180, seed: 2.1 },
-                { x: 200, y: 760, seed: 5.3 },
-              ]}
-              rings={9}
-            />
-
-            <Link href="/" className="relative w-fit">
-              <Logo light />
-            </Link>
-
-            <div className="relative max-w-md">
-              <p className="gb-rise text-sm font-semibold text-sun-300" style={step(1)}>
-                LGU workspace
-              </p>
-              <h2 className="gb-rise mt-4 text-5xl font-semibold leading-[1.04] tracking-[-0.03em]" style={step(2)}>
-                Plan services where people <span className="text-sun-300">are.</span>
+          <aside
+            data-sea=""
+            className="relative h-[clamp(160px,27svh,250px)] shrink-0 overflow-hidden text-white [--color-sea:var(--color-brand-950)] lg:h-auto lg:min-h-[560px] lg:w-[48%]"
+          >
+            <ReliefMap night metric="residents" unit="residents" frame={frame} pose={FROM_THE_EAST} labels={isWide ? 3 : 1} showKey={false} className="inset-0" />
+            <div className="pointer-events-none relative px-5 pt-3 sm:px-8 lg:p-10 xl:p-12">
+              <Link href="/" className="pointer-events-auto flex h-10 w-fit items-center">
+                <Logo light />
+              </Link>
+              <h2 className="text-[21px] font-semibold leading-[1.08] tracking-[-0.025em] max-lg:absolute max-lg:top-[calc(clamp(160px,27svh,250px)-4.25rem)] lg:mt-9 lg:text-[clamp(30px,2.85vw,50px)]">
+                Plan services
+                <br />
+                where people are.
               </h2>
-              <p className="gb-rise mt-5 text-lg leading-relaxed text-white/70" style={step(3)}>
-                Import facility data, measure how far each barangay is from the services it needs, and see where to build next.
+              <p className="mt-4 hidden max-w-60 leading-relaxed text-white/70 lg:block">
+                {population ? `Where ${Math.round(population / 1_000_000)} million people live, by the ${censusYear} census. ` : ''}
+                <span className="whitespace-nowrap">The taller, the more.</span>
               </p>
-              {totals ? (
-                <dl className="mt-10 grid grid-cols-2 gap-6 border-t border-white/10 pt-6 animate-fade-in">
-                  <div>
-                    <dt className="text-sm text-white/55">Facilities mapped</dt>
-                    <dd className="tabular mt-1 font-display text-3xl font-semibold">
-                      <CountUp value={totals.facilities} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-white/55">Barangays</dt>
-                    <dd className="tabular mt-1 font-display text-3xl font-semibold">
-                      <CountUp value={totals.barangays} />
-                    </dd>
-                  </div>
-                </dl>
-              ) : null}
             </div>
-
-            <p className="relative text-xs text-white/45">GeoBayan · Spatial decision support for Philippine LGUs</p>
           </aside>
         </ViewTransition>
 
         {/* ----------------------------------------------------------- form */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* The way back sits at the top, level with the logo and where the public header has "Sign in", so it is
-              seen at once (it used to be under the form, below the fold on short screens). */}
-          <header
-            className="gb-rise flex items-center justify-between gap-3 px-5 pt-3 sm:px-8 lg:px-12 lg:pt-11 xl:px-16 xl:pt-15"
-            style={step(0)}
-          >
-            <Link href="/" className="flex w-fit lg:hidden">
-              <Logo />
-            </Link>
-            <ButtonLink href="/" variant="secondary" icon={<ArrowLeft className="size-4" aria-hidden />} className="ml-auto">
-              {/* As much of the label as fits beside the logo: "Back" (under 360px), "Back to portal", then in full. */}
+          {/* The way back sits at the top, level with the logo, where the public header has "Sign in". */}
+          <header className="flex items-center justify-end gap-2 px-5 pt-3 max-lg:absolute max-lg:right-0 max-lg:top-0 sm:px-8 lg:px-10 lg:pt-10 xl:px-12 xl:pt-12">
+            <ThemeToggle className="max-lg:text-white/80 max-lg:hover:bg-white/10 max-lg:hover:text-white" />
+            <ButtonLink href="/" variant="secondary" icon={<ArrowLeft className="size-4" aria-hidden />}>
+              {/* As much of the label as fits beside the logo: "Back" (small phones), "Back to portal", then in full. */}
               <span>
-                Back<span className="max-[360px]:hidden"> to<span className="max-sm:hidden"> the public</span> portal</span>
+                Back<span className="max-[385px]:hidden"> to<span className="max-sm:hidden"> the public</span> portal</span>
               </span>
             </ButtonLink>
           </header>
 
-          <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
+          <main className="flex flex-1 items-center justify-center px-5 py-8 sm:px-8 lg:py-10">
             <div className="w-full max-w-[400px]">
               {challenge ? (
                 <div key="code" className="animate-fade-in">
@@ -339,12 +316,8 @@ export function LoginView() {
                 </div>
               ) : (
                 <>
-                  <h1 className="gb-rise text-[32px] font-semibold leading-tight text-ink" style={step(1)}>
-                    Sign in
-                  </h1>
-                  <p className="gb-rise mt-1.5 text-stone-600" style={step(2)}>
-                    Use the account your LGU administrator created for you.
-                  </p>
+                  <h1 className="text-[32px] font-semibold leading-tight text-ink">Sign in</h1>
+                  <p className="mt-1.5 text-balance text-stone-600">Use the account your LGU administrator created for you.</p>
 
                   {/* A wrong password shakes the form once (globals.css .gb-shake). */}
                   <form
@@ -359,7 +332,7 @@ export function LoginView() {
                         {error}
                       </Alert>
                     ) : null}
-                    <div className="gb-rise space-y-1.5" style={step(3)}>
+                    <div className="space-y-1.5">
                       <label htmlFor="email" className="block text-sm font-semibold text-stone-700">
                         Email
                       </label>
@@ -378,7 +351,7 @@ export function LoginView() {
                         className={inputClass}
                       />
                     </div>
-                    <div className="gb-rise space-y-1.5" style={step(4)}>
+                    <div className="space-y-1.5">
                       <label htmlFor="password" className="block text-sm font-semibold text-stone-700">
                         Password
                       </label>
@@ -407,9 +380,7 @@ export function LoginView() {
                       </div>
                     </div>
 
-                    <div className="gb-rise" style={step(5)}>
-                      <SubmitButton phase={phase} firstName={firstName} label="Sign in" busyLabel="Signing in…" />
-                    </div>
+                    <SubmitButton phase={phase} firstName={firstName} label="Sign in" busyLabel="Signing in…" />
                     <p role="status" className="sr-only">
                       {phase === 'done' ? 'Signed in. Opening the admin portal.' : ''}
                     </p>
@@ -420,9 +391,7 @@ export function LoginView() {
               {challenge ? (
                 <p className="mt-6 text-sm text-stone-500">No access to your app or recovery codes? Ask your administrator to reset two-step sign-in.</p>
               ) : (
-                <p className="gb-rise mt-6 text-sm text-stone-500" style={step(6)}>
-                  No account yet? Ask your LGU&apos;s GeoBayan administrator.
-                </p>
+                <p className="mt-6 text-sm text-stone-500">No account yet? Ask your LGU’s GeoBayan administrator.</p>
               )}
             </div>
           </main>

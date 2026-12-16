@@ -82,7 +82,7 @@ export function DashboardView() {
         <p className="mt-1.5 text-[15px] text-stone-600">Your community infrastructure at a glance.</p>
       </header>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-sand-200 bg-white p-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-sand-200 bg-surface p-3">
         <span className="pl-1 text-sm font-semibold text-stone-600">Showing</span>
         <AreaPicker value={area} onChange={setArea} nationalLabel="Whole database" />
         {isValidating && o ? <span className="text-sm text-stone-400">Updating…</span> : null}
@@ -128,7 +128,7 @@ export function DashboardView() {
               <CardBody className="space-y-1">
                 {[
                   { label: 'Not in a barangay', value: t.unassigned, href: '/admin/facilities?unassigned=true' },
-                  { label: 'Without a name', value: t.unnamed, href: '/admin/facilities' },
+                  { label: 'Without a name', value: t.unnamed, href: '/admin/facilities?unnamed=true' },
                   { label: 'Not verified in the field', value: t.facilities - t.verified, href: '/admin/facilities?verified=false' },
                 ].map((q) => (
                   <QuickRow key={q.label} href={q.href} label={q.label} value={q.value} />
@@ -179,7 +179,7 @@ export function DashboardView() {
               />
               <CardBody className="space-y-0.5">
                 {o.recentImports?.length ? (
-                  o.recentImports.slice(0, 5).map((j) => (
+                  o.recentImports.slice(0, 3).map((j) => (
                     <Link key={j.id} href={`/admin/datasets/${j.datasetId}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-sand-50">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-semibold text-ink">{j.datasetName}</span>
@@ -201,13 +201,13 @@ export function DashboardView() {
           <div className="gb-stagger grid items-start gap-4 xl:grid-cols-2" style={{ '--stagger-base': '320ms' } as CSSProperties}>
             <ChartFrame
               title={
-                <span className="inline-flex items-center gap-2">
+                <>
                   Barangays without the service
                   <InfoTip label="About this chart">
-                    Essential categories (see Settings) with no facility inside the barangay boundary. A neighbor&apos;s facility may still
+                    Essential categories (see Settings) with no facility inside the barangay boundary. A neighbor’s facility may still
                     serve them: check Accessibility.
                   </InfoTip>
-                </span>
+                </>
               }
               subtitle={without.length > TOP ? `Top ${TOP} of ${without.length} · the table lists all` : undefined}
               table={
@@ -222,7 +222,7 @@ export function DashboardView() {
                 />
               }
             >
-              <BarListChart data={without.slice(0, TOP)} valueLabel="Barangays without" labelWidth={200} />
+              <BarListChart data={without.slice(0, TOP)} valueLabel="Barangays without" />
             </ChartFrame>
             <ChartFrame
               title="Facilities by category"
@@ -238,7 +238,7 @@ export function DashboardView() {
                 />
               }
             >
-              <BarListChart data={byCategory.slice(0, TOP)} valueLabel="Facilities" labelWidth={200} />
+              <BarListChart data={byCategory.slice(0, TOP)} valueLabel="Facilities" />
             </ChartFrame>
           </div>
         </div>
@@ -250,7 +250,7 @@ export function DashboardView() {
 /** One key figure: label, value and a line of context. Plain type, no decoration. */
 function Kpi({ label, value, note }: { label: string; value: ReactNode; note: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-sand-200 bg-white p-4 sm:p-5">
+    <div className="rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5">
       <p className="text-sm text-stone-600">{label}</p>
       <p className="tabular mt-1.5 font-display text-[28px] font-semibold leading-none text-ink sm:text-[32px]">{value}</p>
       <p className="mt-2 text-[13px] leading-snug text-stone-500">{note}</p>

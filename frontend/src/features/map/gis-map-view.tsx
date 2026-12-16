@@ -7,19 +7,21 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { AreaPicker } from '@/components/area-picker';
 import { CategorySelect } from '@/components/category-select';
-import { AREA_METRICS, type AreaMetric } from '@/components/map/area-facility-map';
+import { AREA_METRICS, type AreaMetric } from '@/components/map/area-metrics';
 import { GroupHighlighter } from '@/components/map/group-highlighter';
 import { DEFAULT_HIGHLIGHT } from '@/components/map/groups';
+import { useAreas } from '@/components/map/use-areas';
 import { ButtonLink } from '@/components/ui/button';
-import { Alert, LoadingBlock } from '@/components/ui/feedback';
+import { LoadingBlock } from '@/components/ui/feedback';
 import { Field, Select } from '@/components/ui/field';
 import { InfoTip } from '@/components/ui/info-tip';
+import { LoadProblem } from '@/components/ui/load-problem';
 import { FacilityCard } from '@/features/public/facility-card';
-import { qs, useApi } from '@/lib/api';
+import { useApi } from '@/lib/api';
 import { PH_VIEW } from '@/lib/config';
 import { formatNumber, LEVEL_LABEL } from '@/lib/format';
 import { settingValue, useCategories, usePublicConfig } from '@/lib/hooks';
-import type { AreaDetail, BoundaryProps, FeatureCollection, Level } from '@/lib/types';
+import type { AreaDetail, Level } from '@/lib/types';
 
 const AreaFacilityMap = dynamic(() => import('@/components/map/area-facility-map'), {
   ssr: false,
@@ -45,7 +47,6 @@ export function GisMapView() {
   const [facilityId, setFacilityId] = useState<number | null>(initialFacility);
   const [selectedPoint, setSelectedPoint] = useState<{ lon: number; lat: number } | null>(null);
   const [flyTarget, setFlyTarget] = useState<{ lon: number; lat: number; zoom?: number; key?: number } | null>(null);
-  const [truncated, setTruncated] = useState(false);
   const { data: deepFacility } = useApi<{ data: { lat: number; lon: number } }>(initialFacility ? `/facilities/${initialFacility}` : null);
   useEffect(() => {
     if (deepFacility?.data && initialFacility) {
@@ -70,27 +71,27 @@ export function GisMapView() {
     const next = NEXT_LEVEL[loadedArea.level];
     return next ? { level: next, parent: loadedArea.psgcCode } : { level: 'barangay' as Level, parent: loadedArea.municipalityPsgc ?? undefined };
   }, [areaCode, loadedArea]);
-  const { data: boundaries } = useApi<FeatureCollection<BoundaryProps>>(
-    boundaryQuery ? `/boundaries/geojson${qs({ level: boundaryQuery.level, parent: boundaryQuery.parent, categories: category || undefined })}` : null,
-  );
+  const categoryList = useMemo(() => (category ? [category] : undefined), [category]);
+  const { areas: boundaries, error } = useAreas('admin', boundaryQuery, categoryList);
 
   const facilitiesInArea = area?.facilityCounts.reduce((s, c) => s + c.count, 0) ?? null;
-  const categoryList = useMemo(() => (category ? [category] : undefined), [category]);
 
   return (
     // lg:flex-none: in the page's flex column, flex-1 would override the height and let the map grow with the
     // sidebar; this way the map fills the window and the sidebar scrolls on its own.
     <div className="flex flex-1 flex-col lg:h-[calc(100dvh-4rem)] lg:flex-none lg:flex-row">
-      <aside className="thin-scroll-light order-2 w-full shrink-0 space-y-4 overflow-y-auto border-r border-stone-200/70 bg-sand-50 p-4 lg:order-1 lg:w-[360px] lg:p-5">
+      <aside aria-label="Map options" className="thin-scroll-light order-2 w-full shrink-0 space-y-4 overflow-y-auto border-r border-stone-200/70 bg-sand-50 p-4 lg:order-1 lg:w-[360px] lg:p-5">
         <div className="flex items-center gap-2.5">
           <MapIcon className="size-6 shrink-0 text-brand-600" aria-hidden />
-          <h1 className="text-xl font-semibold text-ink">GIS map</h1>
-          <InfoTip label="About this map">
-            Click an area to drill down, or use 3D to raise each area by the chosen measure. Shows facilities from every dataset, published or not.
-          </InfoTip>
+          <h1 className="text-xl font-semibold text-ink">
+            GIS map
+            <InfoTip label="About this map">
+              Select an area to drill down, or use 3D to raise each area by the chosen measure. Shows facilities from every dataset, published or not.
+            </InfoTip>
+          </h1>
         </div>
-        <div className="space-y-3 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-soft">
-          <Field label="Area">
+        <div className="space-y-3 rounded-2xl border border-stone-200/80 bg-surface p-4 shadow-soft">
+          <Field label="Area" group>
             <AreaPicker value={areaCode} onChange={setAreaCode} maxLevel="barangay" nationalLabel="Philippines (all regions)" />
           </Field>
           <Field label="Shade areas by">
@@ -106,6 +107,8 @@ export function GisMapView() {
             <CategorySelect categories={categories} groups={groups} value={category} onChange={setCategory} placeholder="All categories" allowEmpty />
           </Field>
         </div>
+
+        {error ? <LoadProblem error={error} /> : null}
 
         {facilityId ? (
           <FacilityCard
@@ -124,7 +127,7 @@ export function GisMapView() {
         ) : null}
 
         {area ? (
-          <div className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-soft">
+          <div className="rounded-2xl border border-stone-200/80 bg-surface p-4 shadow-soft">
             <p className="text-[11px] font-bold uppercase tracking-wider text-leaf-600">{LEVEL_LABEL[area.level]}</p>
             <h2 className="text-lg font-semibold text-ink">{area.name}</h2>
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
@@ -150,9 +153,8 @@ export function GisMapView() {
           </div>
         ) : null}
 
-        <div className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-soft">
+        <div className="rounded-2xl border border-stone-200/80 bg-surface p-4 shadow-soft">
           <GroupHighlighter groups={groups} highlight={highlight} onHighlight={setHighlight} showOthers={showOthers} onShowOthers={setShowOthers} />
-          {truncated ? <Alert tone="info" className="mt-3">Showing the first 10,000 facilities in view. Zoom in to see all.</Alert> : null}
         </div>
       </aside>
       <div className="order-1 h-[65vh] min-h-[440px] flex-1 lg:order-2 lg:h-auto">
@@ -166,14 +168,11 @@ export function GisMapView() {
           showOthers={showOthers}
           groups={groups}
           categories={categoryList}
-          vectorTiles={config?.capabilities.vectorTiles ?? false}
-          clusterBelowZoom={config?.capabilities.clusterBelowZoom ?? 11}
-          dataVersion={config?.dataVersion ?? 0}
+          within={boundaryQuery?.parent}
           onFacility={(id, p) => {
             setFacilityId(id);
             setSelectedPoint(p);
           }}
-          onTruncated={setTruncated}
           flyTarget={flyTarget}
           focus={focus}
           selectedPoint={selectedPoint}

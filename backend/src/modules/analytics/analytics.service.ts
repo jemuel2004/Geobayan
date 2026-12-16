@@ -14,6 +14,9 @@ import { getSetting } from '../settings/settings.service.js';
 
 const AVAILABLE = `f.status IN ('operational', 'unknown')`;
 
+/** Visitors of the public portal never wait for a routine recount: they get the last result while it runs. */
+const publicStale = (publicOnly: boolean) => (publicOnly ? 6 * 60 * 60_000 : 0);
+
 /** Headline numbers for dashboards (optionally scoped to one area). */
 export async function getOverview(publicOnly: boolean, areaCode?: string) {
   return cached(`overview:${publicOnly}:${areaCode ?? ''}`, 2 * 60_000, async () => {
@@ -121,7 +124,7 @@ export async function getOverview(publicOnly: boolean, areaCode?: string) {
         barangays: r.barangays,
       })),
     };
-  });
+  }, publicStale(publicOnly));
 }
 
 export interface AreaStatRow {
@@ -181,7 +184,7 @@ export async function getAreaStats(opts: { level: Level; parent?: string; catego
       params,
     );
     return r.rows;
-  });
+  }, publicStale(opts.publicOnly));
 }
 
 /** Adds ratios and planning-threshold shortfalls to area rows. */

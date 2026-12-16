@@ -30,7 +30,7 @@ export function AnalysisProgress({
   }, []);
 
   return (
-    <div className="rounded-2xl border border-sand-200 bg-white p-5 animate-fade-in sm:p-6">
+    <div className="rounded-2xl border border-sand-200 bg-surface p-5 animate-fade-in sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div role="status" aria-live="polite" className="min-w-0">
           <p className="font-medium text-ink">{title}</p>

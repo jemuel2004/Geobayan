@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import type { ReactNode } from 'react';
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={clsx('rounded-2xl border border-stone-200/80 bg-white shadow-soft', className)}>{children}</section>;
+  return <section className={clsx('rounded-2xl border border-stone-200/80 bg-surface shadow-soft', className)}>{children}</section>;
 }
 
 export function CardHeader({

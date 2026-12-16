@@ -24,7 +24,7 @@ npm run dev                 # http://localhost:4000/api/health
 npm run db:local            # PostgreSQL + PostGIS in WebAssembly on 127.0.0.1:5433 (keep running)
 ```
 
-Then in `.env`: `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/postgres` and `DB_POOL_MAX=1` (the embedded database is single-session). Data is kept in `.localdb/`. It does not support vector tiles, so the web app uses its GeoJSON fallback. Use real PostgreSQL in production.
+Then in `.env`: `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/postgres` and `DB_POOL_MAX=1` (the embedded database is single-session). Data is kept in `.localdb/`. It cannot write vector tiles, so the API writes them itself (`src/utils/vector-tile.ts`). Use real PostgreSQL in production.
 
 ## Scripts
 
@@ -32,7 +32,7 @@ Then in `.env`: `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/post
 |---|---|
 | `npm run dev` | API with reload (tsx) |
 | `npm run build` / `npm start` | Compile to `dist/` / run compiled server |
-| `npm test` | Unit tests (cleaning rules, Underserved Index scoring) |
+| `npm test` | Unit tests (cleaning rules, file readers, Underserved Index scoring, vector tiles, cells of the 3D model, CSV, images, sign-in) |
 | `npm run typecheck` | TypeScript check incl. tests |
 | `npm run db:migrate` / `db:migrate:prod` | Apply migrations (source / compiled) |
 | `npm run db:seed` / `db:seed:prod` | Create the first administrator if none exists |
@@ -48,14 +48,16 @@ See `.env.example` and [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md#2-backend-api-
 
 ```
 db/migrations/        001 core · 002 datasets · 003 geography · 004 facilities · 005 reports
-                      006 reference data (categories, settings) · 007 pipeline jobs
+                      006 reference data (categories, settings) · 007 pipeline jobs · 008 images
+                      009-010 fast imports · 011 facility photos · 012 analysis indexes
+                      013 sign-in security · 014 two-step sign-in
 src/
   server.ts, app.ts, routes.ts
   config/             environment (validated with zod)
   db/                 pool, migrations runner, seed, synthetic demo generator, capability detection
   middleware/         auth (JWT, roles), error handling, rate limiting
   modules/<feature>/  *.routes.ts (HTTP) + *.service.ts (SQL / logic)
-  utils/              validation helpers, cache, CSV, HTTP errors
+  utils/              validation helpers, cache, answers a CDN may share, vector tiles, CSV, HTTP errors
 tests/                vitest unit tests
 scripts/local-db.mjs  embedded development database
 ```

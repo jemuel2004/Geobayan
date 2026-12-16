@@ -23,6 +23,7 @@ export const listQuerySchema = z.object({
   status: z.enum(STATUSES).optional(),
   verified: boolFromQuery.optional(),
   unassigned: boolFromQuery.optional(),
+  unnamed: boolFromQuery.optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(25),
   sort: z.enum(['name', 'updated', 'category']).default('name'),

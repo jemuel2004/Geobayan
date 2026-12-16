@@ -80,7 +80,7 @@ If the build stops with "NEXT_PUBLIC_API_URL is not set", add the variable (step
 
 In Render: **geobayan-api > Environment**, set `CORS_ORIGINS` to the exact website address from step 3 (with `https://`, without a `/` at the end) and save. Render restarts the API with the new value.
 
-The API only answers browsers coming from the addresses in `CORS_ORIGINS`. To add your own domain later, list both, separated by a comma.
+Only the addresses in `CORS_ORIGINS` may sign in, upload and change things; other websites can read nothing but the published data. To add your own domain later, list both, separated by a comma.
 
 The website forwards `/api` to Render, so the browser only talks to Vercel and the sign-in cookie is first-party (Safari and Firefox would block it otherwise). `render.yaml` sets `TRUST_PROXY=true` for that; a service created before December 2026 still has `1`: change it to `true` in **geobayan-api > Environment**.
 
@@ -97,7 +97,7 @@ The website forwards `/api` to Render, so the browser only talks to Vercel and t
 
 ## About the free plans
 
-- **Render** puts a free API to sleep after 15 minutes without visits; the next visit wakes it up, which takes up to a minute. A running import keeps it awake. The paid *Starter* plan stays awake. Keep a single instance: imports run inside the API.
+- **Render** puts a free API to sleep after 15 minutes without visits; the next visit wakes it up, which takes up to a minute. Vercel may answer the portal's figures and shapes from copies up to a day old meanwhile; the facilities on the map and the sign-in wait for the API. The pages say after a few seconds that the server is starting, and complete by themselves. A running import keeps it awake. The paid *Starter* plan stays awake. Keep a single instance: imports run inside the API.
 - **Neon**'s free plan includes 0.5 GB of storage, enough for the national data (the restore script prints the size). The database sleeps when unused and wakes up in about a second.
 - **Vercel**'s free *Hobby* plan is for personal, non-commercial projects. An LGU running GeoBayan for the public should review the paid plans of all three services.
 
@@ -105,15 +105,17 @@ The website forwards `/api` to Render, so the browser only talks to Vercel and t
 
 | What you see | What to do |
 |---|---|
-| The website loads, but sign-in or the maps fail ("Failed to fetch" in the browser console) | `CORS_ORIGINS` on Render must equal the website address exactly, and `NEXT_PUBLIC_API_URL` on Vercel must be the Render address (redeploy the website after changing it) |
-| Saving anything says "Request blocked: it came from a website that is not allowed" | Add the website address you are using (e.g. your own domain) to `CORS_ORIGINS` on Render |
+| The website loads, but facilities are missing on the map or large uploads fail ("Failed to fetch" in the browser console) | `NEXT_PUBLIC_API_URL` on Vercel must be the Render address (redeploy the website after changing it). For uploads, `CORS_ORIGINS` on Render must also equal the website address exactly |
+| Signing in or saving says "Request blocked: it came from a website that is not allowed" | Add the website address you are using (e.g. your own domain) to `CORS_ORIGINS` on Render |
 | Vercel: "NEXT_PUBLIC_API_URL is not set" | Add the variable (step 3) and redeploy |
 | Render: "Set ADMIN_PASSWORD" in the logs | Add `ADMIN_PASSWORD` (it is needed only while the database has no administrator) |
 | Render: "ADMIN_PASSWORD is too weak" | Use at least 8 characters with letters and numbers |
 | `/api/health` shows a database error | Copy the connection string again from Neon (*Connect*, pooling off) into `DATABASE_URL` |
 | `restore-to-neon.ps1`: "already holds N dataset(s)" | The live database already has data: keep it, or run again with `-Force` to replace it all with your local copy |
 | The live site has no data, but nothing failed | The copy (step 1, option A) has not been run: deploying never moves database contents. Run `restore-to-neon.ps1`, then restart the API on Render |
-| The first page after a while is slow | The free Render API is waking up |
+| The first page after a while is slow and says "Still loading" | The free Render API is waking up; the page completes by itself. Before a presentation, open the site a few minutes earlier (it stays awake for 15 minutes after the last visit) |
+| The pages say "The data server does not answer" | The API has not answered for more than a minute: look at the *Logs* of the service on Render, then press *Try again* on the page |
+| A change to published data is not on the public pages yet | Vercel keeps their figures for 1 to 5 minutes; then the next visit fetches new ones, and the one after shows them |
 | The public map shows no facilities | Publish the facilities dataset (step 5) |
 
 ## What in the repository makes this work
@@ -122,7 +124,7 @@ The website forwards `/api` to Render, so the browser only talks to Vercel and t
 |---|---|
 | [`render.yaml`](../render.yaml) | Render Blueprint: build and start commands, health check, Singapore region, environment variables |
 | `backend/package.json` (`start:prod`) | Migrations, first administrator, then the API |
-| `frontend/next.config.ts` | Stops a Vercel build that has no `NEXT_PUBLIC_API_URL` |
+| `frontend/next.config.ts` | Stops a Vercel build that has no `NEXT_PUBLIC_API_URL`; forwards `/api` to Render; security headers; which answers Vercel may keep |
 | [`scripts/export-local-data.ps1`](../scripts/export-local-data.ps1) | Exports the local database to `backups/` (never uploaded to GitHub) |
 | [`scripts/restore-to-neon.ps1`](../scripts/restore-to-neon.ps1) | Restores that export into an empty Neon database, without the local accounts |
 

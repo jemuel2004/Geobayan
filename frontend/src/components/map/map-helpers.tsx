@@ -3,7 +3,9 @@
 import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { INK } from '@/lib/palette';
-import { FLIGHT, safeRemove, useMap } from './map-view';
+import { FLIGHT } from './camera';
+import { safeRemove, useMap } from './map-view';
+import { useMapColors } from './use-map-colors';
 
 /**
  * Flies to a point whenever the target changes. The flight's length follows the distance (a short hop is quick, a
@@ -48,6 +50,7 @@ export function SelectedMarker({ point }: { point: { lon: number; lat: number } 
 /** A single highlighted point (e.g. the origin of a "nearest facility" search). */
 export function PointMarker({ id, point, color = INK.primary }: { id: string; point: { lon: number; lat: number } | null; color?: string }) {
   const map = useMap();
+  const read = useMapColors();
   const source = `${id}-src`;
   useEffect(() => {
     map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -55,10 +58,15 @@ export function PointMarker({ id, point, color = INK.primary }: { id: string; po
       id,
       type: 'circle',
       source,
-      paint: { 'circle-radius': 7, 'circle-color': color, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
+      paint: { 'circle-radius': 7, 'circle-stroke-width': 3 },
     });
     return () => safeRemove(map, [id], source);
-  }, [map, id, source, color]);
+  }, [map, id, source]);
+  useEffect(() => {
+    if (!map.getLayer(id)) return;
+    map.setPaintProperty(id, 'circle-color', read(color));
+    map.setPaintProperty(id, 'circle-stroke-color', read('var(--color-surface)'));
+  }, [map, id, read, color]);
   useEffect(() => {
     const src = map.getSource(source) as maplibregl.GeoJSONSource | undefined;
     src?.setData({

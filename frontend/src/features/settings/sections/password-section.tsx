@@ -24,7 +24,7 @@ export function PasswordSection() {
   return (
     <div className="max-w-2xl space-y-5">
       <Card>
-        <CardHeader title="Change password" subtitle="Use one you don't use anywhere else. Your other devices are signed out." />
+        <CardHeader title="Change password" subtitle="Use one you don’t use anywhere else. Your other devices are signed out." />
         <CardBody>
           <NewPasswordForm onDone={() => notify('Password changed. Your other devices were signed out.')} />
         </CardBody>
@@ -76,7 +76,7 @@ function TwoFactorCard() {
     <Card>
       <CardHeader
         title="Two-step sign-in"
-        subtitle="A 6-digit code from your phone after your password, so a stolen password alone can't get in"
+        subtitle="A 6-digit code from your phone after your password, so a stolen password alone can’t get in"
         actions={status ? status.enabled ? <Badge tone="success">On</Badge> : <Badge tone={status.required ? 'warning' : 'neutral'}>{status.required ? 'Required' : 'Off'}</Badge> : null}
       />
       <CardBody className="space-y-4">

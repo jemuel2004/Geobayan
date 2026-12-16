@@ -19,7 +19,19 @@ Notes:
 - **PSGC formats.** Newer PSA releases use 10-digit PSGC codes; some older tables use 9 digits. Population and boundaries only join when both use the same format. `--pad-psgc` converts 9-digit codes by widening the province segment (valid for regular provinces; verify NCR and special codes against the PSA publication). Import reports list codes that did not match a boundary.
 - **2024 POPCEN tables have no PSGC codes**: barangays are listed by name under their region, province and city/municipality (shown by leading dots), so they must be matched to boundary codes by name. Known quirks: footnote marks in names ("1/", "²"), some tables in Windows-1252 encoding, the CAR table repeats part of the Region II rows, Sulu is listed under Region IX, and the Negros Island Region (2024) is a separate table.
 - **OpenStreetMap coverage** differs by area and category. Evacuation centers in particular are rarely mapped; upload LGU lists for them.
-- **Basemap tiles** are not data loaded into GeoBayan, but their terms still apply: the public OpenStreetMap tile servers allow only light use ([tile usage policy](https://operations.osmfoundation.org/policies/tiles/)). Use your own or a commercial tile service in production.
+
+## Map services
+
+These are not loaded into GeoBayan; its maps show them under the data. None needs a key, and the maps show the attribution by themselves. Their terms still apply: review them for your expected traffic, or use a map of your own ([how](DEPLOYMENT.md#3-frontend-frontend)).
+
+| Service | Used for | Terms |
+|---|---|---|
+| [OpenFreeMap](https://openfreemap.org): vector tiles (OpenStreetMap data, OpenMapTiles schema) and Noto Sans map fonts | *Streets*, *Terrain*, *Light*, *Dark*; roads and names on *Hybrid* | Free, no limits, no guarantee of service ([terms](https://openfreemap.org/tos/)); attribution "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" |
+| [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, on AWS Open Data) | Hills and 3D terrain; mountains of the 3D model | Attribution: Mapzen; "global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey" ([list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)) |
+| Esri World Imagery | *Satellite*, *Hybrid*, close-up of a facility without a photo | Esri's terms of use; attribution as shown on the map |
+| OpenStreetMap picture tiles | Only while the vector tiles cannot be reached | Light use only ([tile usage policy](https://operations.osmfoundation.org/policies/tiles/)) |
+
+Names and numbers on the maps are set in Plus Jakarta Sans (SIL Open Font License, `frontend/src/components/map/fonts/OFL.txt`).
 
 ## The 100,000-record target
 

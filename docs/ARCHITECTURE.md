@@ -13,7 +13,7 @@ GeoBayan has three independently deployable parts around one PostgreSQL/PostGIS 
 
 1. The browser loads the frontend (static pages plus client-side views).
 2. Views call the API on the website's own address, `/api`, with `fetch` (SWR caching); Next.js forwards those calls to `NEXT_PUBLIC_API_URL` (a rewrite in `next.config.ts`, no API routes). Admin requests carry the HttpOnly session cookie, a first-party cookie thanks to the forwarding; public requests use `/api/public/*` and need no sign-in. Large uploads (dataset imports) go to the API directly with a 10-minute upload pass (`POST /auth/upload-pass`), so the forwarding's size and time limits never apply to them; public images also load directly.
-3. Maps request vector tiles from `/api/(public/)tiles/facilities/{z}/{x}/{y}.pbf` (PostGIS `ST_AsMVT`): public maps straight from the API, like public images; admin maps on the website's address, so their tiles carry the session cookie. If the database cannot produce vector tiles, `/api/public/config` reports it and the map loads GeoJSON for the current view instead.
+3. Maps request the facilities as vector tiles from `/api/(public/)tiles/facilities/{z}/{x}/{y}.pbf`: public maps straight from the API, like public images; admin maps on the website's address, so their tiles carry the session cookie. PostGIS writes the tiles itself (`ST_AsMVT`); where it was built without protobuf, as in the embedded development database, the API writes the same rows as a tile (`utils/vector-tile.ts`), so the maps are the same everywhere.
 4. The backend validates input (zod), runs parameterised SQL, and returns JSON.
 
 The frontend never connects to the database, and the pipeline never calls the API: they share the database schema, which only the backend migrations change.
@@ -25,10 +25,10 @@ The frontend never connects to the database, and the pipeline never calls the AP
 | `auth`, `users` | Sign-in (bcrypt + JWT), password change, user management (admin) |
 | `datasets` | Dataset registry (source, license, attribution), publish/unpublish, file imports |
 | `datasets/import` | Readers (CSV, GeoJSON, GeoJSON Lines), cleaning rules, facility/population/boundary importers, job queue |
-| `facilities` | Facility CRUD, search, bbox GeoJSON, barangay assignment |
+| `facilities` | Facility CRUD, search, bbox GeoJSON, CSV of an area, barangay assignment |
 | `boundaries` | Area lists, children, search, profiles, simplified GeoJSON with population and facility counts |
-| `tiles` | Mapbox Vector Tiles: grid clusters at low zoom, points from zoom 11 |
-| `analytics` | Dashboard overview, distribution per area |
+| `tiles` | Mapbox Vector Tiles: counted groups at low zoom, single facilities from zoom 11; on request only some categories or one area |
+| `analytics` | Dashboard overview, distribution per area, and the country as a honeycomb of 12 km cells for the 3D model (`density.service.ts`) |
 | `accessibility` | Nearest-facility distances, coverage, 2SFCA, service areas, nearest-from-point |
 | `gaps` | Underserved Index (`scoring.ts` is pure and unit-tested) |
 | `reports` | Area profile, accessibility, gap analysis and dataset inventory reports; CSV export |
@@ -70,28 +70,39 @@ The pipeline follows the same model with GeoPandas for cleaning and `COPY` + ups
 
 ## Performance
 
-- **Vector tiles** keep the map fast with 100,000+ points: below zoom 11 the server aggregates points into a 16 × 16 grid per tile; tiles are cacheable (public tiles for 5 minutes).
+- **Vector tiles** keep the map fast with 100,000+ points: below zoom 11 the server counts the facilities in service in an 8 × 8 grid per tile; tiles are cacheable (public tiles for 5 minutes).
 - **Nearest-neighbour** queries use the GiST KNN operator and refine five candidates on the spheroid.
-- **Analyses are scoped** to an area (up to 8,000 barangays per request) and cached in memory; any data change (import, edit, publish, settings) invalidates the cache.
+- **Analyses are scoped** to an area (up to 8,000 barangays per request) and cached in memory; any data change (import, edit, publish, settings) invalidates the cache. Equal requests at the same moment share one computation, and visitors of the portal never wait for a routine recount: they get the last result while the new one is computed.
+- **Shared answers**: the portal's figures, shapes and downloads are the same for everyone and say so (`utils/shared-answer.ts`): a CDN may reuse them for 1 to 5 minutes, and for up to a day while it fetches a fresh copy. Vercel does this for `/api/public/*` only (`headers` in `next.config.ts`), so many visitors cost the API one request, and the portal can open while a sleeping API wakes up. Answers behind the sign-in are never kept there.
+- **A sleeping or restarting API**: the pages repeat what they read from `/public` for up to 70 seconds while only the forwarding in front of the API answers (`insist` in `frontend/src/lib/api.ts`), and a note says that the server is starting. After that they say what is missing, with a button that asks for exactly that again. Heavier requests of the admin portal are never repeated by themselves.
 - **Boundaries** are simplified per level before being sent as GeoJSON.
+- **The 3D model** of the country needs one picture of 34 KB (coast and relief) and one answer of about 50 KB (compressed); all columns are drawn in one call. It rests when it is out of view and draws fewer pixels where the pictures come too slowly.
+- **First view**: the pages are static files with the text in them. Maps and models load afterwards, in boxes that have their size already, and those far down a page only when somebody scrolls to them.
 
 ## Security
 
 - Passwords hashed with bcrypt (cost 12); JWT sessions (default 8 h); the user is re-checked on every request, so disabled accounts lose access immediately.
 - Roles: **admin** (everything, incl. users, settings and publishing), **planner** (imports, facility edits, analyses), **viewer** (read-only analysis and reports).
 - All SQL is parameterised; dynamic identifiers come from fixed allow-lists. Input is validated with zod.
-- Rate limits on sign-in and public endpoints; Helmet security headers; CORS restricted to configured frontend origins.
+- Rate limits on sign-in and public endpoints; Helmet security headers. Any website may read the published data (`/api/public`, reading only, without cookies); everything else answers only the configured frontend origins (CORS).
+- The website sends a Content Security Policy and related headers of its own (`frontend/next.config.ts`): scripts, styles and forms only from itself, no plugins, no access to camera or microphone. Pictures and data may come from any https address, because the basemaps do. The sign-in page and the admin portal never open inside a frame; the public pages may, so that an LGU can embed them.
+- Texts in CSV files that a spreadsheet would run as a formula are written as plain text.
 - The public API exposes only published datasets; boundaries and census population are treated as public reference data.
 - Every change (sign-in, import, publish, edit, delete, settings) is written to the audit log.
-- The sign-in is an HttpOnly, Secure, `SameSite=Lax` cookie (`__Host-` prefix on HTTPS) that page scripts cannot read; a second, readable cookie (`geobayan_signed_in`) only tells the pages someone is signed in. Changes must come from an origin in `CORS_ORIGINS` (origin check), the second lock against cross-site request forgery after `SameSite`. Scripts and tools sign in with a Bearer token instead. Keep the frontend free of third-party scripts, and serve both parts over HTTPS.
+- The sign-in is an HttpOnly, Secure, `SameSite=Lax` cookie (`__Host-` prefix on HTTPS) that page scripts cannot read; a second, readable cookie (`geobayan_signed_in`) only tells the pages someone is signed in. Changes must come from an origin in `CORS_ORIGINS` (origin check), the second lock against cross-site request forgery after `SameSite`. Only the API can remove the session cookie, so the browser asks again when signing out could not reach it: for a minute, and then with the next page. Scripts and tools sign in with a Bearer token instead. Keep the frontend free of third-party scripts, and serve both parts over HTTPS.
 
 ## Frontend structure (`frontend/src`)
 
 - `app/` contains routes only (`(public)/…`, `login`, `admin/…`); each page renders a view from `features/`.
 - `features/` holds page views grouped by feature (dashboard, map, datasets, facilities, analysis, reports, users, settings, audit, public).
-- `components/map/` wraps MapLibre: `MapView` (context, plus the basemap picker on every map), `FacilityLayer` (vector tiles or GeoJSON fallback, at most three highlighted groups), `ChoroplethLayer`, `OverlayLayer`, legends. Basemaps (`lib/basemaps.ts`): Streets (the deployment's own style), Satellite and Hybrid (Esri World Imagery), Terrain (OpenTopoMap), Light and Dark (Esri canvas). Switching swaps only the basemap layers under the data; the choice is remembered per browser, and the default is set in *Settings > Map*.
+- `components/map/` wraps MapLibre: `MapView` (camera, 2D / 3D button, basemaps, and the context its layers use), `ChoroplethLayer` (areas colored by class and, in 3D, raised by their value, with their names on top), `FacilityLayer` (vector tiles: counted groups, then single facilities; at most three highlighted groups), `NumberedPins`, `OverlayLayer`, legends.
+- Basemaps (`lib/basemaps.ts`): Streets, Terrain, Light and Dark are GeoBayan's own map, drawn in the browser from the open vector tiles of OpenFreeMap (`lib/map-style.ts`): sharp on every screen, quiet under the data, and dark when the page is. Satellite and Hybrid are Esri World Imagery; hills and 3D terrain use the Terrain Tiles on AWS Open Data. If the vector tiles cannot be reached, OpenStreetMap picture tiles take their place, and a deployment may bring its own map for Streets. Switching swaps only the layers under the data; the choice is remembered per browser, and the default is set in *Settings > Map*.
+- 3D outside the maps: `components/relief/` is the model of the country on the home and sign-in page (WebGL 2, no 3D library), `components/layers/` an island taken apart into the layers of its map (canvas), `components/access/` the distance analysis drawn on one real island (SVG). All of them show live or committed data, never decoration. The pages say in text what they show; the first two turn with the arrow keys too; and they stand still for visitors who ask their device for less motion.
+- Theme (`lib/theme.tsx`): the device decides between day and night until someone chooses. A short script in the page's head sets `data-theme` before anything is drawn, so nothing flashes. Every color is a CSS variable with a value for each theme (`app/globals.css`), read by Tailwind classes, charts and maps alike; printed pages always use the day colors.
+- What the Explore and Statistics pages show is kept in their address (`lib/address.ts`): every view can be shared as a link, and Back returns to the one before.
+- Accessibility: checked with axe-core against WCAG 2.2 A and AA on every page, in both themes, at desktop and phone size (last in December 2026). A link skips to the content, areas on a map can also be chosen by keyboard from the list or table beside it, and every chart has a table view.
 - Imports (`features/datasets/import-dialog.tsx`, *Datasets > Import data*) take one file, many files or whole folders. Each file is read in the browser first (`file-check.ts`, mirroring the backend rules): its kind is recognised (polygons = boundaries, points = facilities, codes + population = population), the boundary level read, and the columns checked. Files are sorted into the load order (regions → provinces → cities/municipalities → barangays → population → facilities), grouped into one dataset per kind, uploaded one by one, and imported by the server's queue one at a time; the window can be closed once everything is uploaded. Waiting files can be cancelled, and the Datasets page shows running imports (`import-queue-panel.tsx`). A setup guide shows the load order until each kind holds data.
 - Settings live under `/admin/settings/<section>` (profile, password, branding, portal, map, analysis, categories, data quality, maintenance), each a separate page with its own unsaved-changes bar.
 - Profile pictures and the logo go through an editor (`components/ui/image-editor-dialog.tsx`): drag, pinch/wheel zoom, rotate, aspect presets for logos, live previews. Nothing is uploaded until **Save**; removing asks for confirmation. Images are then cropped and resized in the browser (`lib/image.ts`, high-quality step-down scaling): profile pictures at the crop's real resolution up to 1024 × 1024 (WebP), logos losslessly as PNG up to 1024 px (SVGs rendered sharp).
-- `components/charts/` wraps Recharts following the data-visualization rules in `lib/palette.ts`: one color for nominal bars, ordered blues for ordered bins, reserved status colors with icons and labels, and a table view for every chart.
+- `components/charts/` wraps Recharts following the data-visualization rules in `lib/palette.ts`: one color for a single series, a teal scale for ordered classes, reserved status colors with icons and labels, and a table view for every chart.
 - `lib/api.ts` is the only place that talks to the API.

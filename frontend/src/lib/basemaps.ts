@@ -1,105 +1,64 @@
-import { MAP_STYLE_URL, RASTER_TILES_URL } from './config';
+import { MAP_STYLE_URL, OWN_RASTER_URL } from './config';
+import darkDay from '@/components/map/previews/dark.webp';
+import lightDay from '@/components/map/previews/light.webp';
+import terrainDay from '@/components/map/previews/terrain-light.webp';
+import terrainNight from '@/components/map/previews/terrain-dark.webp';
 
 export type BasemapId = 'streets' | 'satellite' | 'hybrid' | 'terrain' | 'light' | 'dark';
-
-export interface RasterSpec {
-  tiles: string[];
-  tileSize: 256 | 512;
-  maxzoom: number;
-  attribution: string;
-}
 
 export interface Basemap {
   id: BasemapId;
   label: string;
   description: string;
-  /** Raster tiles; undefined = the deployment's own style (NEXT_PUBLIC_MAP_STYLE_URL / raster URL). */
-  raster?: RasterSpec;
-  /** Transparent overlays drawn on top of the base (roads and place names for Hybrid). */
-  overlays?: RasterSpec[];
-  /** Photo imagery: area shading is drawn lighter so the ground stays visible. */
-  imagery?: boolean;
-  /** Fill under the tiles (some zoom levels leave land transparent). */
-  background?: string;
-  /** Preview image(s) for the picker, stacked bottom to top. */
-  thumb: string[];
+  /** GeoBayan's own drawn map (lib/map-style.ts), or aerial photos. */
+  ground: 'drawn' | 'photo';
+  /** Always day or always night; left out, the map follows the website's theme. */
+  tone?: 'light' | 'dark';
+  /** Elevation in colors, with hills shaded. */
+  relief?: boolean;
+  /** Roads and names over the photos. */
+  names?: boolean;
+  /** Preview for the picker, by day and by night. */
+  thumb: { light: string; dark: string };
 }
 
-// Preview tile covering Central Luzon to the Visayas (zoom 6).
-const T = { z: 6, x: 53, y: 29 };
-const xyz = (url: string) => url.replace('{z}', String(T.z)).replace('{x}', String(T.x)).replace('{y}', String(T.y)).replace('{s}', 'a').replace('{r}', '@2x');
-
 // Esri basemap services: no API key needed; attribution is required.
-// (CARTO's free Positron / Dark Matter tiles now return an "API key required" image, so Light/Dark use Esri's canvas maps.)
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
-const ESRI_ATTRIBUTION = 'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community';
-const ESRI_CANVAS_ATTRIBUTION = 'Esri, HERE, Garmin, © OpenStreetMap contributors and the GIS User Community';
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile';
 
-const esri = (service: string, maxzoom: number, attribution: string): RasterSpec => ({
-  tiles: [`${ESRI}/${service}/MapServer/tile/{z}/{y}/{x}`],
+export const IMAGERY = {
+  tiles: [`${ESRI}/{z}/{y}/{x}`],
   tileSize: 256,
-  maxzoom,
-  attribution,
-});
-const esriThumb = (service: string) => `${ESRI}/${service}/MapServer/tile/${T.z}/${T.y}/${T.x}`;
+  maxzoom: 18,
+  attribution: 'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community',
+};
 
-const imagery = esri('World_Imagery', 18, ESRI_ATTRIBUTION);
+/** Manila Bay. */
+const photo = `${ESRI}/10/470/856`;
 
 export const BASEMAPS: Basemap[] = [
   {
     id: 'streets',
     label: 'Streets',
-    description: 'Roads, buildings and places',
-    thumb: [xyz(MAP_STYLE_URL ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' : RASTER_TILES_URL)],
+    description: 'Roads and places, by day or night',
+    ground: 'drawn',
+    thumb: { light: lightDay.src, dark: darkDay.src },
   },
-  {
-    id: 'satellite',
-    label: 'Satellite',
-    description: 'Aerial and satellite photos',
-    raster: imagery,
-    imagery: true,
-    thumb: [esriThumb('World_Imagery')],
-  },
-  {
-    id: 'hybrid',
-    label: 'Hybrid',
-    description: 'Satellite with roads and names',
-    raster: imagery,
-    overlays: [esri('Reference/World_Transportation', 18, ESRI_ATTRIBUTION), esri('Reference/World_Boundaries_and_Places', 18, ESRI_ATTRIBUTION)],
-    imagery: true,
-    thumb: [esriThumb('World_Imagery'), esriThumb('Reference/World_Boundaries_and_Places')],
-  },
+  { id: 'satellite', label: 'Satellite', description: 'Aerial and satellite photos', ground: 'photo', thumb: { light: photo, dark: photo } },
+  { id: 'hybrid', label: 'Hybrid', description: 'Satellite with roads and names', ground: 'photo', names: true, thumb: { light: photo, dark: photo } },
   {
     id: 'terrain',
     label: 'Terrain',
-    description: 'Contours, hills and rivers',
-    raster: {
-      tiles: ['a', 'b', 'c'].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`),
-      tileSize: 256,
-      maxzoom: 17,
-      attribution: 'Map data © OpenStreetMap contributors, SRTM · Style © OpenTopoMap (CC-BY-SA)',
-    },
-    thumb: [`https://a.tile.opentopomap.org/${T.z}/${T.x}/${T.y}.png`],
+    description: 'Elevation, hills and rivers',
+    ground: 'drawn',
+    relief: true,
+    thumb: { light: terrainDay.src, dark: terrainNight.src },
   },
-  {
-    id: 'light',
-    label: 'Light',
-    description: 'Quiet gray background for data',
-    raster: esri('Canvas/World_Light_Gray_Base', 16, ESRI_CANVAS_ATTRIBUTION),
-    overlays: [esri('Canvas/World_Light_Gray_Reference', 16, ESRI_CANVAS_ATTRIBUTION)],
-    background: '#efefef', // land color of the canvas tiles
-    thumb: [esriThumb('Canvas/World_Light_Gray_Base'), esriThumb('Canvas/World_Light_Gray_Reference')],
-  },
-  {
-    id: 'dark',
-    label: 'Dark',
-    description: 'Night mode',
-    raster: esri('Canvas/World_Dark_Gray_Base', 16, ESRI_CANVAS_ATTRIBUTION),
-    overlays: [esri('Canvas/World_Dark_Gray_Reference', 16, ESRI_CANVAS_ATTRIBUTION)],
-    background: '#47474a', // land color of the canvas tiles
-    thumb: [esriThumb('Canvas/World_Dark_Gray_Base'), esriThumb('Canvas/World_Dark_Gray_Reference')],
-  },
+  { id: 'light', label: 'Light', description: 'Always the day map', ground: 'drawn', tone: 'light', thumb: { light: lightDay.src, dark: lightDay.src } },
+  { id: 'dark', label: 'Dark', description: 'Always the night map', ground: 'drawn', tone: 'dark', thumb: { light: darkDay.src, dark: darkDay.src } },
 ];
+
+/** The deployment brings its own map for "Streets" (NEXT_PUBLIC_MAP_STYLE_URL or its own raster tiles). */
+export const HAS_OWN_MAP = Boolean(MAP_STYLE_URL || OWN_RASTER_URL);
 
 export const BASEMAP_IDS = BASEMAPS.map((b) => b.id);
 export const isBasemapId = (v: unknown): v is BasemapId => typeof v === 'string' && (BASEMAP_IDS as string[]).includes(v);

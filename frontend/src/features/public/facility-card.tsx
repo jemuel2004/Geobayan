@@ -1,30 +1,46 @@
 'use client';
 
+import clsx from 'clsx';
 import { BadgeCheck, ExternalLink, MapPin, Navigation, X } from 'lucide-react';
 import { groupIcon } from '@/components/map/groups';
 import { FacilityStatusBadge } from '@/components/ui/badge';
 import { LoadingBlock } from '@/components/ui/feedback';
+import { LoadProblem } from '@/components/ui/load-problem';
 import { useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { placeName } from '@/lib/format';
 import type { FacilityDetail } from '@/lib/types';
 import { FacilityPhoto } from './facility-photo';
 
 /** Facility details with a real picture (photo or satellite view) and provenance (source, license, attribution). */
-export function FacilityCard({ id, scope, onClose, actions }: { id: number; scope: 'public' | 'admin'; onClose: () => void; actions?: React.ReactNode }) {
+export function FacilityCard({
+  id,
+  scope,
+  onClose,
+  actions,
+  bare = false,
+}: {
+  id: number;
+  scope: 'public' | 'admin';
+  onClose: () => void;
+  actions?: React.ReactNode;
+  /** Without a frame of its own, in a panel it fills. */
+  bare?: boolean;
+}) {
   const { can } = useAuth();
   const { data, error, mutate } = useApi<{ data: FacilityDetail }>(`${scope === 'public' ? '/public' : ''}/facilities/${id}`);
   const f = data?.data;
   return (
-    <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-soft animate-fade-in">
-      <div className="flex items-start gap-3 p-4 pb-3">
+    <div className={clsx('animate-fade-in', !bare && 'overflow-hidden rounded-2xl border border-stone-200/80 bg-surface shadow-soft')}>
+      <div className={clsx('flex items-start gap-3 pb-3', bare ? 'px-5 pt-3' : 'p-4')}>
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[13px] font-medium text-coral-600">
+          <p className="flex items-center gap-1.5 text-[13px] font-medium text-brand-700">
             <span aria-hidden className="shrink-0 [&_svg]:size-4">
               {f ? groupIcon(f.groupCode) : <MapPin />}
             </span>
             <span className="truncate">{f ? f.categoryName : 'Facility'}</span>
           </p>
-          <h3 className="mt-1 text-[17px] font-semibold leading-snug text-ink">{f ? f.name ?? 'Unnamed facility' : '…'}</h3>
+          <h3 className="mt-1 text-[17px] font-semibold leading-snug text-ink">{f ? f.name ?? 'Unnamed facility' : error ? 'No details' : '…'}</h3>
         </div>
         <button
           type="button"
@@ -35,7 +51,7 @@ export function FacilityCard({ id, scope, onClose, actions }: { id: number; scop
           <X className="size-4" />
         </button>
       </div>
-      {error ? <p className="px-4 pb-4 text-sm text-red-700">{error.message}</p> : null}
+      {error ? <LoadProblem error={error} className={clsx('mb-4', bare ? 'mx-5' : 'mx-4')} /> : null}
       {!f && !error ? <LoadingBlock className="min-h-20" /> : null}
       {f ? (
         <FacilityPhoto
@@ -46,7 +62,7 @@ export function FacilityCard({ id, scope, onClose, actions }: { id: number; scop
         />
       ) : null}
       {f ? (
-        <div className="space-y-3 px-4 pb-4 pt-3 text-sm">
+        <div className={clsx('space-y-3 pt-3 text-sm', bare ? 'px-5 pb-5' : 'px-4 pb-4')}>
           <div className="flex flex-wrap items-center gap-2">
             <FacilityStatusBadge status={f.status} />
             {f.isVerified ? (
@@ -60,7 +76,7 @@ export function FacilityCard({ id, scope, onClose, actions }: { id: number; scop
           <p className="flex gap-2 text-stone-700">
             <MapPin className="mt-0.5 size-4 shrink-0 text-stone-400" aria-hidden />
             <span>
-              {[f.address, f.barangayName && `Brgy. ${f.barangayName}`, f.municipalityName, f.provinceName].filter(Boolean).join(', ') || 'Location not assigned to a barangay'}
+              {[f.address, f.barangayName && `Brgy. ${f.barangayName}`, f.municipalityName && placeName(f.municipalityName, 'municipality').name, f.provinceName].filter(Boolean).join(', ') || 'Location not assigned to a barangay'}
             </span>
           </p>
           {f.capacity !== null ? <p className="text-stone-600">Capacity: {f.capacity}</p> : null}

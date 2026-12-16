@@ -11,7 +11,7 @@ Use PostgreSQL 14 or newer with PostGIS 3.3 or newer. Options:
 - **Managed**: Supabase, Neon, AWS RDS / Aurora, Google Cloud SQL, Azure Database for PostgreSQL (enable the PostGIS extension).
 - **Self-hosted**: the `postgis/postgis` Docker image (used by `docker-compose.yml`).
 
-The first migration creates the extensions `postgis`, `pg_trgm` and `btree_gist`; the database user needs permission to do so (or create them once as an administrator). Vector tiles need PostGIS built with protobuf support, which the official image and the major managed services provide; without it the maps fall back to GeoJSON automatically.
+The first migration creates the extensions `postgis`, `pg_trgm` and `btree_gist`; the database user needs permission to do so (or create them once as an administrator). The map tiles are fastest where PostGIS was built with protobuf support, as in the official image and the major managed services; without it the API writes them itself.
 
 Back up the database regularly; it holds all data and settings.
 
@@ -55,7 +55,7 @@ ADMIN_EMAIL=you@lgu.gov.ph ADMIN_PASSWORD='<strong password>' npm run db:seed:pr
 npm start
 ```
 
-Health check: `GET /api/health` (returns database status, PostGIS version and vector tile support).
+Health check: `GET /api/health` (returns database status, PostGIS version and whether PostGIS writes the map tiles itself).
 
 Imports run inside the API process and temporary upload files are deleted afterwards, so ephemeral disks are fine. Files are read as a stream (GeoJSON feature by feature), so a 512 MB instance handles the national files. Run a **single instance** while imports are in use (the import queue is in-process); scale out analysis traffic later by moving the queue and the analysis cache to Redis.
 
@@ -71,9 +71,10 @@ Imports run inside the API process and temporary upload files are deleted afterw
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `https://api.geobayan.your-lgu.gov.ph` | Backend origin, without `/api`. The website forwards `/api` there (first-party sign-in cookie); browsers call it directly only for large uploads, images and public map tiles |
 | `API_PROXY_URL` | `http://backend:4000` | Only when the web server reaches the backend under another name than browsers do (Docker) |
-| `NEXT_PUBLIC_MAP_STYLE_URL` | (empty) | Optional MapLibre vector style URL |
-| `NEXT_PUBLIC_RASTER_TILES_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Raster basemap used when no style URL is set |
-| `NEXT_PUBLIC_RASTER_ATTRIBUTION` | `© OpenStreetMap contributors` | Must match the tile provider's requirement |
+| `NEXT_PUBLIC_SITE_URL` | `https://geobayan.your-lgu.gov.ph` | Address of the website itself, for link previews, the sitemap and search engines. Vercel fills it in by itself |
+| `NEXT_PUBLIC_MAP_STYLE_URL` | (empty) | Optional: a MapLibre style of your own, shown as *Streets* |
+| `NEXT_PUBLIC_RASTER_TILES_URL` | (empty) | Optional: the same with picture tiles, e.g. `https://tiles.your-lgu.gov.ph/{z}/{x}/{y}.png` |
+| `NEXT_PUBLIC_RASTER_ATTRIBUTION` | `© OpenStreetMap contributors` | Attribution of those picture tiles, as their provider requires |
 
 ### Vercel
 
@@ -90,11 +91,13 @@ docker run -d -p 3000:3000 geobayan-frontend
 
 Without Docker: `npm ci && npm run build && npm start` (set the variables in `.env.local` or the environment first). The app needs a Node.js server (it has dynamic routes), so a purely static host is not enough.
 
-**Basemap tiles:** the public OpenStreetMap tile servers are for light use only. For production, use a tile service (or host your own) and set `NEXT_PUBLIC_MAP_STYLE_URL` or `NEXT_PUBLIC_RASTER_TILES_URL` with the matching attribution; that becomes the *Streets* basemap.
+**Basemaps** need no API key and no setup. *Streets*, *Terrain*, *Light* and *Dark* are drawn by GeoBayan from the vector tiles of [OpenFreeMap](https://openfreemap.org), a free public service without limits or guarantees; *Satellite* and *Hybrid* use Esri World Imagery; hills and 3D terrain use the Terrain Tiles on AWS Open Data. If OpenFreeMap cannot be reached, the maps switch to OpenStreetMap picture tiles, which are for light use only. Attribution is shown automatically; the sources and their terms are listed in [DATA_SOURCES.md](DATA_SOURCES.md#map-services). To depend on none of them, host your own map and set `NEXT_PUBLIC_MAP_STYLE_URL` or `NEXT_PUBLIC_RASTER_TILES_URL`; it becomes the *Streets* basemap. The default basemap is chosen in *Settings > Map*.
 
-The other basemaps in the map's layers button need no API key: *Satellite*, *Hybrid*, *Light* and *Dark* use Esri's public basemap services, *Terrain* uses OpenTopoMap (community-run, best for light use). Attribution is shown automatically. Review each provider's terms of use for your expected traffic before going live; the default basemap is chosen in *Settings > Map*.
+**Caching:** on Vercel, the public answers of the API are kept at the edge for 1 to 5 minutes, and for up to a day while a fresh copy is fetched, so changes to published data can take some minutes to reach every visitor. Nothing behind the sign-in is cached. Another CDN in front of the website should follow the `CDN-Cache-Control` and `Cache-Control` headers of `/api/public/*` and never cache the rest of `/api`.
 
-**Facility pictures** in the details card come from three places, in this order: a photo uploaded by staff (stored in the database), a Wikimedia Commons photo that OpenStreetMap links to the facility (`wikidata`, `wikimedia_commons` or `image` tag; looked up by the browser through Wikimedia's public APIs and shown with its author and license), else a satellite close-up from the same Esri imagery as the *Satellite* basemap. Browsers therefore contact `wikidata.org`, `commons.wikimedia.org`, `upload.wikimedia.org` and `server.arcgisonline.com`; allow them if you add a Content Security Policy.
+**Security headers:** the website sends its own Content Security Policy (`frontend/next.config.ts`). It allows pictures and data from any https address, so the services above and below work without changes; a map server of your own on a plain http address is allowed through the variables above. The sign-in page and the admin portal cannot be opened inside a frame; the public pages can, for example on an LGU's own website.
+
+**Facility pictures** in the details card come from three places, in this order: a photo uploaded by staff (stored in the database), a Wikimedia Commons photo that OpenStreetMap links to the facility (`wikidata`, `wikimedia_commons` or `image` tag; looked up by the browser through Wikimedia's public APIs and shown with its author and license), else a satellite close-up from the same Esri imagery as the *Satellite* basemap. Browsers therefore contact `wikidata.org`, `commons.wikimedia.org`, `upload.wikimedia.org` and `server.arcgisonline.com`, and for the maps `tiles.openfreemap.org` and `s3.amazonaws.com`; allow them where a network filters addresses.
 
 **Uploaded images** (profile pictures, the custom logo and facility photos) are stored in the database, so nothing extra is needed on the API host; they are included in database backups.
 
@@ -120,7 +123,8 @@ A monthly job such as `osm-pipeline --source pbf --download` keeps OpenStreetMap
 - [ ] `CORS_ORIGINS` lists only your frontend domain(s)
 - [ ] `TRUST_PROXY` set when behind a proxy or load balancer (`true` behind the Vercel website)
 - [ ] Database backups scheduled and restore tested
-- [ ] Basemap tile provider configured with correct attribution
+- [ ] Terms of the map services reviewed for the expected traffic, or a map of your own configured
+- [ ] `NEXT_PUBLIC_SITE_URL` set (not needed on Vercel)
 - [ ] Synthetic demo data removed (`npm run db:demo:remove`) before real use
 - [ ] Planning thresholds reviewed in *Settings > Facility categories*
 - [ ] Every published dataset has a source, license and attribution

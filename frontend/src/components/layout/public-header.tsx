@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, ViewTransition } from 'react';
 import { useScrolledPast } from '@/components/decor/scroll-progress';
 import { ButtonLink } from '@/components/ui/button';
+import { ThemeChoices, ThemeToggle } from '@/components/ui/theme-toggle';
 import { useAuth } from '@/lib/auth';
 import { settingValue, usePublicConfig } from '@/lib/hooks';
 import { Logo } from './logo';
@@ -19,8 +20,8 @@ const NAV = [
   { href: '/about', label: 'About' },
 ];
 
-/** Pages that start with a dark band: the header is transparent over it until the page scrolls. */
-const DARK_TOP = ['/', '/statistics', '/data', '/about'];
+/** Pages that open on the sea: the header lies on it without a bar of its own until the page scrolls. */
+const SEA_TOP = ['/', '/statistics', '/data', '/about'];
 
 export function PublicHeader() {
   const pathname = usePathname();
@@ -29,7 +30,7 @@ export function PublicHeader() {
   const siteName = settingValue(data?.data, 'portal.site_name', 'GeoBayan');
   const scrolled = useScrolledPast(24);
   const [open, setOpen] = useState(false);
-  const dark = DARK_TOP.includes(pathname) && !scrolled && !open;
+  const afloat = SEA_TOP.includes(pathname) && !scrolled && !open;
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -39,12 +40,12 @@ export function PublicHeader() {
     <header
       className={clsx(
         'gb-vt-public-header no-print fixed inset-x-0 top-0 z-50 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] transition-[background-color,border-color,height] duration-300',
-        dark ? 'h-20 border-b border-transparent bg-transparent' : 'h-16 border-b border-sand-200 bg-plane/95 backdrop-blur-md',
+        afloat ? 'h-20 border-b border-transparent bg-transparent' : 'h-16 border-b border-sand-200 bg-plane/90 backdrop-blur-md',
       )}
     >
       <div className="mx-auto flex h-full max-w-7xl items-center gap-4 px-4 sm:px-6">
         <Link href="/" aria-label={`${siteName} home`} className="shrink-0">
-          <Logo name={siteName} light={dark} />
+          <Logo name={siteName} />
         </Link>
 
         <nav aria-label="Main" className="ml-6 hidden items-center gap-1 md:flex">
@@ -57,14 +58,14 @@ export function PublicHeader() {
                 aria-current={active ? 'page' : undefined}
                 className={clsx(
                   'relative rounded-md px-3 py-2 text-sm font-semibold transition-colors',
-                  active ? (dark ? 'text-white' : 'text-ink') : dark ? 'text-white/70 hover:text-white' : 'text-stone-500 hover:text-ink',
+                  active ? 'text-ink' : 'text-stone-600 hover:text-ink',
                 )}
               >
                 {item.label}
                 {/* The underline glides to the new page's item on navigation. */}
                 {active ? (
                   <ViewTransition name="gb-public-nav" share="gb-underline" default="none">
-                    <span aria-hidden className={clsx('absolute inset-x-3 -bottom-px h-0.5 rounded-full', dark ? 'bg-sun-300' : 'bg-brand-600')} />
+                    <span aria-hidden className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-brand-600 dark:bg-sun-300" />
                   </ViewTransition>
                 ) : null}
               </Link>
@@ -72,19 +73,20 @@ export function PublicHeader() {
           })}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <ThemeToggle />
           {status === 'authenticated' ? (
-            <ButtonLink href="/admin" size="sm" variant={dark ? 'light' : 'primary'} className="pointer-coarse:h-10">
+            <ButtonLink href="/admin" size="sm" className="pointer-coarse:h-10">
               Dashboard
             </ButtonLink>
           ) : (
-            <ButtonLink href="/login" size="sm" variant={dark ? 'light' : 'secondary'} className="pointer-coarse:h-10">
+            <ButtonLink href="/login" size="sm" variant="secondary" className="pointer-coarse:h-10">
               Sign in
             </ButtonLink>
           )}
           <button
             type="button"
-            className={clsx('flex size-10 items-center justify-center rounded-lg md:hidden', dark ? 'text-white hover:bg-white/10' : 'text-stone-700 hover:bg-sand-100')}
+            className="flex size-10 items-center justify-center rounded-lg text-stone-700 hover:bg-ink/[0.07] md:hidden"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls="mobile-nav"
@@ -96,7 +98,7 @@ export function PublicHeader() {
       </div>
 
       {open ? (
-        <nav id="mobile-nav" className="absolute inset-x-0 top-full border-b border-sand-200 bg-white px-2 pb-3 pt-1 shadow-lift animate-fade-in md:hidden" aria-label="Mobile">
+        <nav id="mobile-nav" className="absolute inset-x-0 top-full border-b border-sand-200 bg-surface px-2 pb-3 pt-1 shadow-lift animate-fade-in md:hidden" aria-label="Mobile">
           {NAV.map((item) => (
             <Link
               key={item.href}
@@ -149,9 +151,10 @@ export function PublicFooter() {
         ))}
       </div>
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-white/50 sm:flex-row sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col gap-x-6 gap-y-3 px-4 py-5 text-xs text-white/60 sm:flex-row sm:items-center sm:px-6">
+          <ThemeChoices tone="panel" className="max-sm:self-start sm:order-last" />
           <p>© {year} GeoBayan</p>
-          <p>
+          <p className="sm:mr-auto">
             Map data ©{' '}
             <a className="underline-offset-2 hover:text-white hover:underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
               OpenStreetMap contributors

@@ -1,13 +1,41 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ACCOUNT_ACTION_EVENT, api, forgetSession, hasSession, UNAUTHORIZED_EVENT } from './api';
+import { ACCOUNT_ACTION_EVENT, api, forgetSession, hasSession, insist, UNAUTHORIZED_EVENT } from './api';
 import type { Role, User } from './types';
 
 const RANK: Record<Role, number> = { viewer: 1, planner: 2, admin: 3 };
 
 /** Before the sign-in cookie, the token was kept in the browser's storage, where page scripts could read it. */
 const LEGACY_TOKEN_KEY = 'geobayan.token';
+
+/** Set from signing out until the API has confirmed it. */
+const SIGNING_OUT_KEY = 'geobayan.signing-out';
+
+/** A value in the browser's storage, which may be unavailable. */
+function stored(action: (storage: Storage) => string | null | void): string | null {
+  try {
+    return action(window.localStorage) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const signedOutForGood = () => void stored((s) => s.removeItem(SIGNING_OUT_KEY));
+
+let signingOut: Promise<void> | null = null;
+
+/** Only the API can remove the session cookie; until it has, finishSigningOut() asks again. */
+function endSession(): void {
+  stored((s) => s.setItem(SIGNING_OUT_KEY, '1'));
+  // keepalive: the request outlives the page change that follows.
+  signingOut = insist('/auth/logout', { method: 'POST', keepalive: true }).then(signedOutForGood, () => undefined);
+}
+
+/** For a sign-out that did not reach the API: with the next page, and when the connection is back. */
+function finishSigningOut(): void {
+  if (stored((s) => s.getItem(SIGNING_OUT_KEY))) endSession();
+}
 
 /** True when this user has at least this role. */
 export function hasRole(user: User | null, role: Role): boolean {
@@ -43,18 +71,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthState['status']>('loading');
 
   useEffect(() => {
-    try {
-      window.localStorage.removeItem(LEGACY_TOKEN_KEY);
-    } catch {
-      /* storage unavailable */
-    }
+    stored((s) => s.removeItem(LEGACY_TOKEN_KEY));
     if (!hasSession()) {
+      finishSigningOut();
       setStatus('anonymous');
       return;
     }
     // A refused sign-in also clears the readable cookie (api() does that on 401); when the API is only unreachable it
     // stays, so the next visit checks again.
-    api<{ user: User }>('/auth/me')
+    insist<{ user: User }>('/auth/me')
       .then((r) => {
         setUser(r.user);
         setStatus('authenticated');
@@ -79,11 +104,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus('anonymous');
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    window.addEventListener('online', finishSigningOut);
+    return () => {
+      window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+      window.removeEventListener('online', finishSigningOut);
+    };
   }, []);
 
-  // The API has set the sign-in cookies with its answer.
+  // The API has set the sign-in cookies with its answer, in place of any before.
   const signedIn = useCallback((r: { user: User }) => {
+    signedOutForGood();
     setUser(r.user);
     setStatus('authenticated');
     return r.user;
@@ -91,6 +121,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string): Promise<LoginResult> => {
+      // The answer about the sign-in before must not come after this one and end it.
+      await signingOut;
       const r = await api<{ user: User } | { twoFactor: CodeChallenge }>('/auth/login', { method: 'POST', body: { email, password } });
       if ('twoFactor' in r) return { code: r.twoFactor };
       return { user: signedIn(r) };
@@ -103,11 +135,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [signedIn],
   );
 
-  // The page forgets the sign-in at once; the API removes the session cookie (keepalive: the request survives the
-  // page change that follows).
+  // The page forgets the sign-in at once.
   const logout = useCallback(() => {
     forgetSession();
-    void api('/auth/logout', { method: 'POST', keepalive: true }).catch(() => undefined);
+    endSession();
     setUser(null);
     setStatus('anonymous');
   }, []);

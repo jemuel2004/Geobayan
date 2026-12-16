@@ -57,7 +57,7 @@ export function Segmented<T extends string>({
         <span
           aria-hidden
           className={clsx(
-            'absolute inset-y-1 left-0 -z-10 rounded-full bg-white shadow-sm',
+            'absolute inset-y-1 left-0 -z-10 rounded-full bg-raised shadow-sm',
             glide && 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
           )}
           style={{ width: thumb.w, transform: `translateX(${thumb.x}px)` }}
@@ -74,7 +74,7 @@ export function Segmented<T extends string>({
             'inline-flex items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors duration-200',
             fill ? 'flex-1 justify-center py-1.5' : 'py-1',
             value === o.value ? 'text-brand-700' : 'text-stone-500 hover:text-stone-800',
-            value === o.value && !thumb && 'bg-white shadow-sm',
+            value === o.value && !thumb && 'bg-raised shadow-sm',
           )}
         >
           {o.icon}

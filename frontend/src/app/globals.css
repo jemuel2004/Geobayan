@@ -8,8 +8,12 @@
  *   leaf (dahon)   green      - positive states, environment
  *   ube            purple     - secondary accent
  *   sand           warm neutrals for surfaces
- * Charts keep their own validated palette (src/lib/palette.ts).
- * Light theme only: maps use a light basemap and reports are printed.
+ * Charts keep their own validated palette (--series-* and the like below, see src/lib/palette.ts).
+ *
+ * Two themes, day and night. A class names a color once and both themes follow: --color-* are the palette itself, and
+ * a token for one property (--text-color-stone-500) wins over it in the classes of that property (text-stone-500), so
+ * the night can lighten a text color without touching the same color used as a background. The night values are in the
+ * [data-theme='dark'] block; src/lib/theme.tsx sets the attribute. Print always uses the day.
  */
 @theme {
   --font-sans: var(--font-body), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -76,13 +80,96 @@
   --color-grid: #e1e0d9;
   --color-baseline: #c3c2b7;
   --color-plane: #f6f4ee;
+  /* Cards, menus and fields; the sea around the 3D model (the same as in components/relief/looks.ts). */
+  --color-surface: #ffffff;
+  --color-sea: #e4edea;
+
+  /* Colors that change at night, by the property they are used for. */
+  --text-color-ink: var(--color-ink);
+  --text-color-stone-300: var(--color-stone-300);
+  --text-color-stone-400: #7a746e; /* a little darker than the palette's: readable as small text on white */
+  --text-color-stone-500: #69635d;
+  --text-color-stone-600: var(--color-stone-600);
+  --text-color-stone-700: var(--color-stone-700);
+  --text-color-stone-800: var(--color-stone-800);
+  --text-color-stone-900: var(--color-stone-900);
+  --text-color-brand-500: var(--color-brand-500);
+  --text-color-brand-600: var(--color-brand-600);
+  --text-color-brand-700: var(--color-brand-700);
+  --text-color-brand-800: var(--color-brand-800);
+  --text-color-brand-900: var(--color-brand-900);
+  --text-color-coral-500: var(--color-coral-500);
+  --text-color-coral-600: var(--color-coral-600);
+  --text-color-coral-700: var(--color-coral-700);
+  --text-color-sun-600: var(--color-sun-600);
+  --text-color-sun-700: var(--color-sun-700);
+  --text-color-leaf-500: var(--color-leaf-500);
+  --text-color-leaf-600: var(--color-leaf-600);
+  --text-color-leaf-700: var(--color-leaf-700);
+  --text-color-ube-500: var(--color-ube-500);
+  --text-color-ube-600: var(--color-ube-600);
+  --text-color-red-700: var(--color-red-700);
+  --text-color-red-900: var(--color-red-900);
+  --text-color-amber-800: var(--color-amber-800);
+  --text-color-amber-900: var(--color-amber-900);
+  --text-color-green-700: var(--color-green-700);
+  --text-color-green-800: var(--color-green-800);
+
+  --background-color-ink: var(--color-ink);
+  --background-color-raised: #ffffff;
+  --background-color-sand-50: var(--color-sand-50);
+  --background-color-sand-100: var(--color-sand-100);
+  --background-color-sand-200: var(--color-sand-200);
+  --background-color-stone-50: var(--color-stone-50);
+  --background-color-stone-300: var(--color-stone-300);
+  --background-color-stone-400: var(--color-stone-400);
+  --background-color-brand-50: var(--color-brand-50);
+  --background-color-brand-100: var(--color-brand-100);
+  --background-color-brand-500: var(--color-brand-500);
+  --background-color-brand-600: var(--color-brand-600);
+  --background-color-brand-700: var(--color-brand-700);
+  --background-color-coral-50: var(--color-coral-50);
+  --background-color-sun-50: var(--color-sun-50);
+  --background-color-leaf-50: var(--color-leaf-50);
+  --background-color-ube-50: var(--color-ube-50);
+  --background-color-amber-50: var(--color-amber-50);
+  --background-color-red-50: var(--color-red-50);
+
+  --border-color-ink: var(--color-ink);
+  --border-color-stone-100: var(--color-stone-100);
+  --border-color-stone-200: var(--color-stone-200);
+  --border-color-stone-300: var(--color-stone-300);
+  --border-color-stone-400: var(--color-stone-400);
+  --border-color-sand-100: var(--color-sand-100);
+  --border-color-sand-200: var(--color-sand-200);
+  --border-color-sand-300: var(--color-sand-300);
+  --border-color-brand-200: var(--color-brand-200);
+  --border-color-brand-300: var(--color-brand-300);
+  --border-color-brand-700: var(--color-brand-700);
+  --border-color-coral-200: var(--color-coral-200);
+  --border-color-red-200: var(--color-red-200);
+  --border-color-amber-200: var(--color-amber-200);
+  --border-color-green-200: var(--color-green-200);
+
+  --ring-color-ink: var(--color-ink);
+  --ring-color-stone-200: var(--color-stone-200);
+  --ring-color-stone-300: var(--color-stone-300);
+  --ring-color-sand-200: var(--color-sand-200);
+  --ring-color-sand-300: var(--color-sand-300);
+  --ring-color-brand-100: var(--color-brand-100);
+  --ring-color-brand-200: var(--color-brand-200);
+  --ring-color-brand-300: var(--color-brand-300);
+  --ring-color-coral-100: var(--color-coral-100);
+  --ring-color-coral-200: var(--color-coral-200);
+  --ring-color-sun-100: var(--color-sun-100);
+  --ring-color-sun-200: var(--color-sun-200);
+  --ring-color-leaf-100: var(--color-leaf-100);
+  --ring-color-leaf-200: var(--color-leaf-200);
+  --ring-color-ube-100: var(--color-ube-100);
 
   --shadow-soft: 0 1px 2px rgb(16 42 48 / 0.04), 0 8px 24px -12px rgb(16 42 48 / 0.14);
   --shadow-lift: 0 2px 4px rgb(16 42 48 / 0.05), 0 18px 40px -16px rgb(16 42 48 / 0.28);
 
-  --animate-float: float 6s ease-in-out infinite;
-  --animate-float-slow: float 9s ease-in-out infinite;
-  --animate-ping-slow: ping-slow 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
   --animate-fade-in: fade-in 0.5s ease-out both;
   --animate-progress: progress-slide 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   /* Menus drop open from their button (pair with an origin-* utility). */
@@ -102,25 +189,6 @@
       transform: translateX(300%);
     }
   }
-  @keyframes float {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-10px);
-    }
-  }
-  @keyframes ping-slow {
-    0% {
-      transform: scale(1);
-      opacity: 0.55;
-    }
-    100% {
-      transform: scale(2.6);
-      opacity: 0;
-    }
-  }
   @keyframes fade-in {
     from {
       opacity: 0;
@@ -133,11 +201,172 @@
   }
 }
 
+@custom-variant dark {
+  @media not print {
+    &:where([data-theme='dark'], [data-theme='dark'] *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   color-scheme: light;
   /* Motion: settle quickly, never bounce. */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --focus-ring: var(--color-brand-600);
+
+  /* Charts and maps (validated for color-vision deficiencies; what each one is for: src/lib/palette.ts). */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-other: #898781;
+  --series-solo: #116977;
+  --map-dot: #1d4952;
+  --chart-ink: #0b0b0b;
+  --chart-ink-2: #52514e;
+  --chart-ink-3: #6f6d67;
+  --chart-grid: #e1e0d9;
+  --chart-baseline: #c3c2b7;
+  --chart-cursor: rgb(16 42 48 / 0.05);
+  --chart-surface: #fcfcfb;
+  --seq-1: #b3d8da;
+  --seq-2: #74b5bb;
+  --seq-3: #2f8f9b;
+  --seq-4: #125f6c;
+  --seq-5: #0a363f;
+  --ord-1: #70b4bb;
+  --ord-2: #479ca6;
+  --ord-3: #22808d;
+  --ord-4: #13616e;
+  --ord-5: #0a3d47;
+  --no-data: #d9d8d2;
+  --no-facility: #52514e;
+}
+
+/* ---------------------------------------------------------------------------
+ * Night. Deep water for the page, one step lighter for what lies on it. Text colors keep at least 4.5:1 on all of
+ * them. "More" is lighter here: the ramps of the maps run the other way.
+ * ------------------------------------------------------------------------- */
+@media not print {
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --focus-ring: var(--color-brand-300);
+    --color-plane: #08191d;
+    --color-surface: #0f252a;
+    --color-sea: #061f24;
+
+    --text-color-ink: #e8f1ef;
+    --text-color-stone-300: #4c666b;
+    --text-color-stone-400: #8ba2a4;
+    --text-color-stone-500: #9bb0b1;
+    --text-color-stone-600: #b0c3c3;
+    --text-color-stone-700: #c3d3d2;
+    --text-color-stone-800: #d6e3e1;
+    --text-color-stone-900: #e8f1ef;
+    --text-color-brand-500: #4bb6be;
+    --text-color-brand-600: #5fc4cb;
+    --text-color-brand-700: #7bd1d6;
+    --text-color-brand-800: #a0dfe2;
+    --text-color-brand-900: #c8eef0;
+    --text-color-coral-500: #ff8f6b;
+    --text-color-coral-600: #ff9e7d;
+    --text-color-coral-700: #ffb59d;
+    --text-color-sun-600: #f5bf3a;
+    --text-color-sun-700: #ffd25e;
+    --text-color-leaf-500: #4cc38b;
+    --text-color-leaf-600: #5fd09b;
+    --text-color-leaf-700: #8adfb7;
+    --text-color-ube-500: #ab90ff;
+    --text-color-ube-600: #bba0ff;
+    --text-color-red-700: #ff9d97;
+    --text-color-red-900: #ffc9c5;
+    --text-color-amber-800: #ffd27a;
+    --text-color-amber-900: #ffe0a3;
+    --text-color-green-700: #7ddba8;
+    --text-color-green-800: #9be5bd;
+
+    --background-color-ink: #23454d;
+    --background-color-raised: #2a4c54;
+    --background-color-sand-50: #152e34;
+    --background-color-sand-100: #1a363d;
+    --background-color-sand-200: #24434b;
+    --background-color-stone-50: #152e34;
+    --background-color-stone-300: #3b5a61;
+    --background-color-stone-400: #64808a;
+    --background-color-brand-50: #11363d;
+    --background-color-brand-100: #17474f;
+    --background-color-brand-500: #2b9aa5;
+    --background-color-brand-600: #157886;
+    --background-color-brand-700: #17808c;
+    --background-color-coral-50: #30231f;
+    --background-color-sun-50: #2b2a1c;
+    --background-color-leaf-50: #12332c;
+    --background-color-ube-50: #20273f;
+    --background-color-amber-50: #2f2a1b;
+    --background-color-red-50: #351f20;
+
+    --border-color-ink: #e8f1ef;
+    --border-color-stone-100: #193238;
+    --border-color-stone-200: #22404a;
+    --border-color-stone-300: #35555d;
+    --border-color-stone-400: #55747b;
+    --border-color-sand-100: #193238;
+    --border-color-sand-200: #22404a;
+    --border-color-sand-300: #35555d;
+    --border-color-brand-200: #1d5862;
+    --border-color-brand-300: #27707c;
+    --border-color-brand-700: #4bb6be;
+    --border-color-coral-200: #6e3f31;
+    --border-color-red-200: #6b3536;
+    --border-color-amber-200: #66522a;
+    --border-color-green-200: #235c44;
+
+    --ring-color-ink: #e8f1ef;
+    --ring-color-stone-200: #22404a;
+    --ring-color-stone-300: #35555d;
+    --ring-color-sand-200: #22404a;
+    --ring-color-sand-300: #35555d;
+    --ring-color-brand-100: #174851;
+    --ring-color-brand-200: #1d5862;
+    --ring-color-brand-300: #27707c;
+    --ring-color-coral-100: #56352b;
+    --ring-color-coral-200: #6e3f31;
+    --ring-color-sun-100: #4a4324;
+    --ring-color-sun-200: #655a2b;
+    --ring-color-leaf-100: #1b4a3d;
+    --ring-color-leaf-200: #235c4b;
+    --ring-color-ube-100: #343d63;
+
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.25), 0 18px 40px -16px rgb(0 0 0 / 0.7);
+
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-other: #8b9a9a;
+    --series-solo: #36a2ab;
+    --map-dot: #e3efed;
+    --chart-ink: #e8f1ef;
+    --chart-ink-2: #b0c3c3;
+    --chart-ink-3: #8ba2a4;
+    --chart-grid: #1f3a41;
+    --chart-baseline: #3b5a61;
+    --chart-cursor: rgb(255 255 255 / 0.05);
+    --chart-surface: #0f252a;
+    --seq-1: #174a55;
+    --seq-2: #1f6d79;
+    --seq-3: #3f9aa4;
+    --seq-4: #82c8cb;
+    --seq-5: #c9efea;
+    --ord-1: #27707c;
+    --ord-2: #3d8f9a;
+    --ord-3: #60adb5;
+    --ord-4: #92cdcf;
+    --ord-5: #c9efea;
+    --no-data: #2c464c;
+    --no-facility: #a3a7a2;
+  }
 }
 
 html {
@@ -147,7 +376,7 @@ html {
 html,
 body {
   background: var(--color-plane);
-  color: var(--color-ink);
+  color: var(--text-color-ink);
 }
 
 body {
@@ -180,6 +409,11 @@ h3,
   [role='button'] {
     touch-action: manipulation;
   }
+  /* Keyboard focus looks the same everywhere, unless a component draws its own. */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
   /* A grid cell may be narrower than its content's longest line: long names and wide tables then wrap, truncate or
      scroll inside the cell instead of widening the page on phones. A utility such as min-w-fit still overrides this. */
   :where(.grid) > * {
@@ -195,10 +429,10 @@ h3,
   textarea {
     font-size: 16px;
   }
-  /* Map buttons and the attribution button, finger-sized. .maplibregl-map in front: MapLibre's stylesheet loads later. */
-  .maplibregl-map .maplibregl-ctrl-group button {
-    width: 40px;
-    height: 40px;
+  /* Two fingers zoom the map; the buttons would only cover it. */
+  .maplibregl-map .maplibregl-ctrl-zoom-in,
+  .maplibregl-map .maplibregl-ctrl-zoom-out {
+    display: none !important;
   }
   .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
     min-height: 28px;
@@ -218,24 +452,148 @@ h3,
   }
 }
 
+/* Sliders: a thin track, filled up to --at (set by the component), and a thumb that a finger can hold. */
+.gb-range {
+  --range-ink: var(--color-brand-600);
+  --range-track: var(--background-color-sand-200);
+  display: block;
+  width: 100%;
+  height: 44px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+[data-theme='dark'] .gb-range {
+  --range-ink: var(--color-brand-300);
+  --range-track: #24434b;
+}
+.gb-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(to right, var(--range-ink) var(--at), var(--range-track) var(--at));
+}
+.gb-range::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  margin-top: -9.5px;
+  appearance: none;
+  border: 2px solid var(--range-ink);
+  border-radius: 99px;
+  background: var(--background-color-raised);
+  box-shadow: 0 1px 4px rgb(16 42 48 / 0.18);
+  transition: box-shadow 150ms ease;
+}
+.gb-range::-moz-range-track {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--range-track);
+}
+.gb-range::-moz-range-progress {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--range-ink);
+}
+.gb-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--range-ink);
+  border-radius: 99px;
+  background: var(--background-color-raised);
+  box-shadow: 0 1px 4px rgb(16 42 48 / 0.18);
+}
+.gb-range:hover::-webkit-slider-thumb,
+.gb-range:active::-webkit-slider-thumb {
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--range-ink) 16%, transparent);
+}
+.gb-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--color-plane), 0 0 0 6px var(--range-ink);
+}
+.gb-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px var(--color-plane), 0 0 0 6px var(--range-ink);
+}
+.gb-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Tick boxes and the arrow of select boxes: the browser's own leave the palette at night. */
+.gb-tick {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  appearance: none;
+  border: 1.5px solid var(--border-color-stone-400);
+  border-radius: 5px;
+  background: var(--color-surface) center / 14px no-repeat;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.gb-tick:hover {
+  border-color: var(--text-color-brand-600);
+}
+.gb-tick:checked {
+  border-color: var(--background-color-brand-600);
+  background-color: var(--background-color-brand-600);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+}
+.gb-tick:focus-visible {
+  outline: 2px solid var(--color-brand-400);
+  outline-offset: 2px;
+}
+.gb-tick:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.gb-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2369635d' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 0.65rem center;
+  background-size: 1rem;
+  background-repeat: no-repeat;
+}
+[data-theme='dark'] .gb-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%239bb0b1' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+@media (forced-colors: active) {
+  .gb-tick,
+  .gb-select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
 /* Hold the previous render while refetching (no skeleton flash) */
 .is-refreshing {
   opacity: 0.55;
   transition: opacity 150ms ease;
 }
 
-/* Gradient text for short accent phrases */
-.text-gradient {
-  background: linear-gradient(100deg, var(--color-sun-300) 0%, var(--color-coral-400) 55%, var(--color-coral-300) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* The 3D model of the country (components/relief): it appears once its first picture is drawn. */
+.gb-relief {
+  color: #102a30;
 }
-
-/* Subtle dotted map grid for light sections */
-.bg-dots {
-  background-image: radial-gradient(rgb(17 105 119 / 0.13) 1px, transparent 1px);
-  background-size: 22px 22px;
+.gb-relief-night {
+  color: #e8f1ef;
+}
+/* Sections around the model take the color of its sea, also halfway between day and night. */
+[data-sea] {
+  background-color: var(--sea-now, var(--color-sea));
+}
+.gb-relief-name {
+  background: rgb(255 255 255 / 0.88);
+}
+.gb-relief-night .gb-relief-name {
+  background: rgb(6 31 36 / 0.82);
+}
+.gb-relief canvas {
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+.gb-relief[data-shown] canvas {
+  opacity: 1;
 }
 
 /* ---------------------------------------------------------------------------
@@ -269,31 +627,6 @@ h3,
   transform: none;
 }
 
-/* Contour lines draw themselves in */
-.topo-draw path {
-  /* paths use pathLength="1", so one unit = the full outline */
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: topo-draw 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-@keyframes topo-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.topo-drift {
-  animation: topo-drift 40s ease-in-out infinite alternate;
-  transform-origin: center;
-}
-@keyframes topo-drift {
-  from {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-  to {
-    transform: translate3d(-18px, 10px, 0) rotate(2.5deg);
-  }
-}
-
 /* ---------------------------------------------------------------------------
  * Page transitions (browser View Transitions through React's <ViewTransition>; see
  * components/motion/page-transition.tsx). The old view leaves fast, the new one arrives gently; only opacity and short
@@ -308,6 +641,11 @@ h3,
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 180ms;
+}
+/* Day to night and back: the whole page dissolves, headers included (see lib/theme.tsx). */
+[data-theme-change]::view-transition-old(*),
+[data-theme-change]::view-transition-new(*) {
+  animation-duration: 420ms;
 }
 
 /* Page content: out in a blink, in with a short rise. */
@@ -426,12 +764,7 @@ h3,
  * Entrances and feedback inside a page
  * ------------------------------------------------------------------------- */
 
-/* One element rising into place; --i staggers a group (55ms apart). Fill "backwards": no transform is left behind. */
-.gb-rise {
-  animation: gb-rise 560ms var(--ease-out-soft) backwards;
-  animation-delay: calc(var(--i, 0) * 55ms + 60ms);
-}
-/* Every child of a grid rising in turn; --stagger-base delays the whole group. */
+/* Every child of a grid rising in turn; --stagger-base delays the whole group. Fill "backwards": no transform is left behind. */
 .gb-stagger > * {
   animation: gb-rise 560ms var(--ease-out-soft) backwards;
   animation-delay: var(--stagger-base, 0ms);
@@ -466,6 +799,13 @@ h3,
   to {
     clip-path: inset(0);
   }
+}
+
+/* The same for a bar inside a <Reveal>: it grows when it scrolls into view. */
+.gb-bar {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition-duration: 1.1s;
 }
 
 /* A wrong password: a short, gentle head-shake. */
@@ -517,6 +857,17 @@ h3,
   }
 }
 
+/* The logo waits for the settings, because an LGU can have its own. When they take long, the built-in one shows. */
+.gb-logo-wait {
+  opacity: 0;
+  animation: gb-logo-late 300ms 2.5s forwards;
+}
+@keyframes gb-logo-late {
+  to {
+    opacity: 1;
+  }
+}
+
 /* Toasts slide up into the corner and step aside when they go. */
 .gb-toast {
   animation: gb-toast-in 300ms var(--ease-out-soft) backwards;
@@ -546,18 +897,9 @@ h3,
     transform: none;
     transition: none;
   }
-  .topo-draw path {
-    animation: none;
-    stroke-dashoffset: 0;
-  }
-  .topo-drift,
-  .animate-float,
-  .animate-float-slow,
-  .animate-ping-slow,
   .animate-progress,
   .animate-menu-in,
   .animate-fade-in,
-  .gb-rise,
   .gb-stagger > *,
   .gb-wipe,
   .gb-shake,
@@ -586,7 +928,7 @@ h3,
 }
 .thin-scroll-light {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-sand-300) transparent;
+  scrollbar-color: var(--border-color-sand-300) transparent;
 }
 
 /* Native <dialog>: the backdrop fades in and the box rises into place as it opens. */
@@ -618,17 +960,142 @@ dialog.gb-dialog[open]::backdrop {
   }
 }
 
-/* MapLibre popup tweaks */
+/* ---------------------------------------------------------------------------
+ * Maps: MapLibre's own buttons, tooltips and credits in the colors of the site. .maplibregl-map in front, because
+ * MapLibre's stylesheet loads later.
+ * ------------------------------------------------------------------------- */
+.gb-map-box,
+.maplibregl-map .maplibregl-ctrl-group:not(:empty) {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 1px var(--ring-color-stone-200),
+    0 6px 18px -8px rgb(6 31 36 / 0.35);
+}
+.maplibregl-map .maplibregl-ctrl-group button {
+  width: 36px;
+  height: 36px;
+}
+@media (pointer: coarse) {
+  .maplibregl-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+.maplibregl-map .maplibregl-ctrl-group button + button {
+  border-top-color: var(--border-color-stone-200);
+}
+.maplibregl-map .maplibregl-ctrl button:not(:disabled):hover {
+  background-color: var(--background-color-sand-100);
+}
+.maplibregl-map:not(.gb-map-turned) .maplibregl-ctrl-compass {
+  display: none;
+}
+/* With the compass hidden nothing is left of the group on touch screens. */
+@media (pointer: coarse) {
+  .maplibregl-map:not(.gb-map-turned) .maplibregl-ctrl-group:has(.maplibregl-ctrl-compass) {
+    display: none;
+  }
+}
 .maplibregl-popup-content {
   border-radius: 10px;
   padding: 8px 11px;
-  box-shadow: 0 8px 24px rgb(16 42 48 / 0.18);
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 1px var(--ring-color-stone-200),
+    0 8px 24px rgb(6 31 36 / 0.22);
   font: 500 13px/1.35 var(--font-sans);
-  color: var(--color-ink);
+  color: var(--text-color-ink);
+}
+.maplibregl-map .maplibregl-popup-tip {
+  display: none;
+}
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  max-width: 30rem;
+  background-color: color-mix(in srgb, var(--color-surface) 86%, transparent);
+  font: 11px/16px var(--font-sans);
+  color: var(--text-color-stone-600);
+}
+.maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+/* The scale and the credits share one row; the page may cover the bottom of a map (--map-bottom). */
+.maplibregl-map :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) {
+  bottom: var(--map-bottom, 0);
+}
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  display: flex;
+  align-items: flex-end;
+}
+/* On the map itself: the color goes by the map, which can be a photo or dark on a light page. */
+.maplibregl-map .maplibregl-ctrl-scale {
+  border: 1px solid;
+  border-top: 0;
+  background: none;
+  font: 600 10px/14px var(--font-sans);
+  color: #45616a;
+}
+.gb-map[data-tone='dark'] .maplibregl-ctrl-scale {
+  color: #aabdbd;
+}
+.gb-map[data-tone='photo'] .maplibregl-ctrl-scale {
+  color: #fff;
+  text-shadow: 0 0 3px rgb(6 24 30 / 0.9);
+}
+[data-theme='dark'] .maplibregl-map :is(.maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button) {
+  filter: invert(0.9) hue-rotate(180deg);
 }
 
-.maplibregl-ctrl-attrib {
-  font-size: 11px;
+/* A numbered pin on a stem, standing on its place (components/map/numbered-pins.tsx). */
+.gb-pin {
+  width: 28px;
+  height: 50px;
+}
+.gb-pin > span {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--color-brand-700);
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 6px 14px rgb(6 31 36 / 0.35);
+  font: 700 13px/1 var(--font-sans);
+  color: #fff;
+}
+.gb-pin::after {
+  content: '';
+  position: absolute;
+  inset: 28px 13px 0;
+  background: var(--color-brand-700);
+}
+[data-theme='dark'] .gb-pin > span {
+  background: var(--color-sun-300);
+  color: var(--color-brand-950);
+}
+[data-theme='dark'] .gb-pin::after {
+  background: var(--color-sun-300);
+}
+/* The chosen one. */
+.gb-pin[data-active] {
+  z-index: 1;
+}
+.gb-pin[data-active] > span {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 5px var(--color-brand-700);
+}
+[data-theme='dark'] .gb-pin[data-active] > span {
+  box-shadow:
+    0 0 0 2px var(--color-brand-950),
+    0 0 0 5px var(--color-sun-300);
 }
 
 /* Basemap picker: lift its control corner above map legends while open */
@@ -681,21 +1148,60 @@ dialog.gb-dialog[open]::backdrop {
   body {
     background: #fff;
   }
+  .bg-plane {
+    background: #fff;
+  }
   .print-full {
     margin: 0 !important;
     padding: 0 !important;
     max-width: none !important;
     box-shadow: none !important;
     border: 0 !important;
+    border-radius: 0 !important;
   }
-  .print-avoid-break {
+  /* A report on paper: a long table goes on to the next page (its headings repeat), but no row, figure or chart is cut
+     and no title is left alone at the foot of a page. */
+  .print-section {
+    margin-top: 18px;
+  }
+  .print-section > h2,
+  .print-section > p:not(:last-child) {
+    break-after: avoid;
+  }
+  .print-section > p,
+  .print-section tr,
+  .print-section dl > div,
+  .print-section .recharts-responsive-container {
     break-inside: avoid;
+  }
+  .print-section :is(th, td) {
+    padding: 4px 8px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .print-section th {
+    font-size: 9px;
+  }
+  .thin-scroll-light {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .gb-map {
+    break-inside: avoid;
+  }
+  .maplibregl-ctrl-top-right {
+    display: none;
   }
   [data-reveal] {
     opacity: 1 !important;
     transform: none !important;
   }
   @page {
-    margin: 14mm;
+    margin: 14mm 14mm 16mm;
+    @bottom-right {
+      content: 'Page ' counter(page) ' of ' counter(pages);
+      font: 9px sans-serif;
+      color: #57676a;
+    }
   }
 }

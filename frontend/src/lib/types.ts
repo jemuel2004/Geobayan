@@ -92,9 +92,22 @@ export interface Category {
   facilityCount?: number;
 }
 
+/** GET /public/density: facilities and residents in a honeycomb of 12 km cells, for the 3D model. */
+export interface Density {
+  grid: { lon: number; lat: number; lonScale: number; km: number; width: number };
+  /** Facility group codes, in the order of the counts in each cell. */
+  groups: string[];
+  /** Names of cities and municipalities, and their PSGC codes in the same order. */
+  places: string[];
+  placeCodes?: string[];
+  censusYear: number | null;
+  /** [col, row, index in places (-1 = none), residents, facilities of each group...] */
+  cells: number[][];
+}
+
 export interface PublicConfig {
   settings: Record<string, unknown>;
-  capabilities: { vectorTiles: boolean; clusterBelowZoom: number };
+  capabilities: { clusterBelowZoom: number };
   dataVersion: number;
   hasDemoData: boolean;
 }
@@ -105,6 +118,7 @@ export interface AreaOption {
   level: Level;
   geoType?: string | null;
   parentName?: string | null;
+  parentLevel?: Level | null;
 }
 
 export interface AreaDetail {
@@ -263,6 +277,7 @@ export interface FacilityDetail extends FacilityListItem {
   capacity: number | null;
   attributes: Record<string, unknown>;
   barangayPsgc: string | null;
+  municipalityPsgc: string | null;
   provinceName: string | null;
   regionName: string | null;
   datasetId?: string | null;

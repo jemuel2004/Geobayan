@@ -40,7 +40,7 @@ export function Dialog({
         onClose();
       }}
       className={clsx(
-        'gb-dialog m-auto w-[calc(100%-2rem)] rounded-3xl border border-stone-200 bg-white p-0 text-ink shadow-lift',
+        'gb-dialog m-auto w-[calc(100%-2rem)] rounded-3xl border border-stone-200 bg-surface p-0 text-ink shadow-lift',
         size === 'sm' ? 'max-w-md' : size === 'lg' ? 'max-w-3xl' : 'max-w-xl',
       )}
     >

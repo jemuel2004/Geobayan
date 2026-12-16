@@ -24,10 +24,6 @@ export function Badge({ tone = 'neutral', icon, children, className }: { tone?: 
 }
 
 /** Status colors never carry meaning alone: each badge has an icon and a label. */
-function StatusDot({ color }: { color: string }) {
-  return <span aria-hidden className="inline-block size-2 rounded-full" style={{ background: color }} />;
-}
-
 export function FacilityStatusBadge({ status }: { status: FacilityStatus }) {
   const map: Record<FacilityStatus, { tone: Tone; icon: ReactNode }> = {
     operational: { tone: 'success', icon: <CircleCheck className="size-3.5" aria-hidden /> },
@@ -54,7 +50,6 @@ export function NeedBadge({ need }: { need: NeedClass }) {
     need === 'high' ? <AlertTriangle className="size-3.5" aria-hidden /> : need === 'moderate' ? <CircleDot className="size-3.5" aria-hidden /> : <CircleCheck className="size-3.5" aria-hidden />;
   return (
     <Badge tone={meta.tone} icon={icon}>
-      <StatusDot color={meta.color} />
       {meta.label}
     </Badge>
   );

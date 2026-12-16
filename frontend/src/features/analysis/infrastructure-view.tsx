@@ -13,7 +13,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatTile } from '@/components/ui/stat-tile';
 import { qs, useApi } from '@/lib/api';
-import { formatCompact, formatNumber, LEVEL_LABEL } from '@/lib/format';
+import { formatCompact, formatNumber, LEVEL_LABEL, placeName } from '@/lib/format';
 import { useCategories } from '@/lib/hooks';
 import type { AreaStatRow, AreaStatsSummary } from '@/lib/types';
 import { useAreaScope } from './use-area-scope';
@@ -42,20 +42,20 @@ export function InfrastructureView() {
       }),
     [rows, groupOf],
   );
-  const topCount = useMemo(() => [...rows].sort((a, b) => b.facilities - a.facilities).slice(0, 20).map((r) => ({ label: r.name, value: r.facilities })), [rows]);
+  const topCount = useMemo(() => [...rows].sort((a, b) => b.facilities - a.facilities).slice(0, 20).map((r) => ({ label: placeName(r.name, r.level).name, full: r.name, value: r.facilities })), [rows]);
   const topPer10k = useMemo(
     () =>
       rows
         .filter((r) => r.facilitiesPer10k !== null)
         .sort((a, b) => b.facilitiesPer10k! - a.facilitiesPer10k!)
         .slice(0, 20)
-        .map((r) => ({ label: r.name, value: r.facilitiesPer10k! })),
+        .map((r) => ({ label: placeName(r.name, r.level).name, full: r.name, value: r.facilitiesPer10k! })),
     [rows],
   );
 
   const levelLabel = childLevel ? LEVEL_LABEL[childLevel] : 'Area';
   const columns: Column<(typeof withGroups)[number]>[] = [
-    { key: 'name', header: levelLabel, sortValue: (r) => r.name, render: (r) => <span className="font-medium">{r.name}</span> },
+    { key: 'name', header: levelLabel, className: 'min-w-44', sortValue: (r) => r.name, render: (r) => <span className="font-medium">{r.name}</span> },
     { key: 'population', header: 'Population', align: 'right', sortValue: (r) => r.population, render: (r) => formatNumber(r.population) },
     { key: 'facilities', header: 'Facilities', align: 'right', sortValue: (r) => r.facilities, render: (r) => formatNumber(r.facilities) },
     { key: 'per10k', header: 'Per 10k people', align: 'right', sortValue: (r) => r.facilitiesPer10k, render: (r) => formatNumber(r.facilitiesPer10k, 2) },
@@ -76,16 +76,16 @@ export function InfrastructureView() {
       <PageHeader
         title="Infrastructure"
         description={
-          <span className="inline-flex items-center gap-1.5">
+          <>
             Facility counts, density and service mix by area.
             <InfoTip label="What is counted">Counts include operational facilities and those with unknown status.</InfoTip>
-          </span>
+          </>
         }
         icon={<Building2 />}
       />
       <Card className="mb-5 flex flex-wrap items-center gap-2 p-3.5">
         <AreaPicker value={areaCode} onChange={setAreaCode} nationalLabel="All regions" />
-        <CategorySelect categories={categories} groups={groups} value={category} onChange={setCategory} placeholder="All categories" allowEmpty className="w-60" />
+        <CategorySelect categories={categories} groups={groups} value={category} onChange={setCategory} placeholder="All categories" allowEmpty className="w-full sm:w-60" />
       </Card>
       {error ? <Alert tone="danger">{error.message}</Alert> : null}
       {!childLevel && area ? <Alert tone="info">Barangays are the smallest unit. Pick a city or municipality to compare its barangays.</Alert> : null}
@@ -105,13 +105,13 @@ export function InfrastructureView() {
             />
           </section>
           {rows.length === 0 ? (
-            <EmptyState title="No areas found" className="rounded-2xl border border-stone-200 bg-white">
+            <EmptyState title="No areas found" className="rounded-2xl border border-stone-200 bg-surface">
               Load boundaries for this level to compare areas.
             </EmptyState>
           ) : (
             <>
               <div className="grid items-start gap-5 xl:grid-cols-2">
-                <ChartFrame title={`Facilities by ${levelLabel.toLowerCase()}`} subtitle={rows.length > 20 ? 'Top 20 · all in the table below' : undefined}>
+                <ChartFrame title={`Facilities by ${levelLabel.toLowerCase()}`} subtitle={rows.length > 20 ? 'Top 20 · all in the table below' : categories.find((c) => c.code === category)?.name ?? 'All categories'}>
                   <BarListChart data={topCount} valueLabel="Facilities" />
                 </ChartFrame>
                 <ChartFrame title="Per 10,000 people" subtitle="Areas without census data are left out">

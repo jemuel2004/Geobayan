@@ -62,7 +62,7 @@ export function ChartFrame({
 
 export function ChartTooltipBox({ title, rows }: { title: ReactNode; rows: { label: string; value: string; swatch?: string }[] }) {
   return (
-    <div className="rounded-md border border-stone-200 bg-white px-2.5 py-2 text-xs shadow-lg">
+    <div className="rounded-md border border-stone-200 bg-surface px-2.5 py-2 text-xs shadow-lg">
       <p className="mb-1 font-semibold text-stone-900">{title}</p>
       {rows.map((r) => (
         <p key={r.label} className="flex items-center gap-1.5 text-stone-600">

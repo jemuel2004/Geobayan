@@ -40,10 +40,10 @@ export function DatasetsView() {
       <PageHeader
         title="Datasets"
         description={
-          <span className="inline-flex items-center gap-1.5">
+          <>
             Facility, boundary and population data behind every analysis.
             <InfoTip label="About large loads">National loads run through the gis-processing pipeline and appear here too.</InfoTip>
-          </span>
+          </>
         }
         icon={<Database />}
         actions={
@@ -93,7 +93,7 @@ export function DatasetsView() {
                       header: 'Dataset',
                       sortValue: (d) => d.name,
                       render: (d) => (
-                        <div className="flex min-w-64 items-center gap-3">
+                        <div className="flex min-w-56 items-center gap-3 sm:min-w-64">
                           <IconTile icon={KIND_INFO[d.kind].icon} accent={KIND_INFO[d.kind].accent} size="md" />
                           <div className="min-w-0">
                             <Link href={`/admin/datasets/${d.id}`} className="font-semibold text-ink hover:text-brand-700 hover:underline">
@@ -133,7 +133,7 @@ export function DatasetsView() {
                         </span>
                       ),
                     },
-                    { key: 'actions', header: '', render: (d) => <DatasetActions dataset={d} onChanged={() => void mutate()} compact /> },
+                    { key: 'actions', header: <span className="sr-only">Actions</span>, render: (d) => <DatasetActions dataset={d} onChanged={() => void mutate()} compact /> },
                   ]}
                 />
               </Card>

@@ -46,7 +46,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
                   aria-current={on ? 'page' : undefined}
                   className={clsx(
                     'inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition',
-                    on ? 'bg-brand-700 text-white shadow-md' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:text-ink',
+                    on ? 'bg-brand-700 text-white shadow-md' : 'bg-surface text-stone-600 ring-1 ring-stone-200 hover:text-ink',
                   )}
                 >
                   <Icon className="size-4" aria-hidden />
@@ -57,7 +57,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
           </div>
 
           {/* Large screens: grouped list */}
-          <div className="hidden rounded-2xl border border-stone-200/80 bg-white p-2 shadow-soft lg:block">
+          <div className="hidden rounded-2xl border border-stone-200/80 bg-surface p-2 shadow-soft lg:block">
             {groups.map((group) => (
               <div key={group} className="pb-1">
                 <p className="px-3 pb-1.5 pt-3 text-[10px] font-bold uppercase tracking-[0.16em] text-stone-400">{group}</p>

@@ -9,7 +9,8 @@ export function useBranding() {
   const cfg = data?.data;
   const logoId = settingValue<string | null>(cfg, 'branding.logo', null);
   return {
-    // Until the config arrives the logo stays hidden (no flash of the default mark); an error shows the default.
+    // Until the config arrives the logo stays hidden (no flash of the default mark); after a while, and after an
+    // error, the default shows (.gb-logo-wait in app/globals.css).
     loaded: Boolean(cfg || error),
     siteName: settingValue(cfg, 'portal.site_name', 'GeoBayan'),
     showName: settingValue(cfg, 'branding.show_name', true),

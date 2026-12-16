@@ -2,178 +2,145 @@
 
 import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
-import { api, qs } from '@/lib/api';
+import { qs } from '@/lib/api';
 import { absoluteApiUrl, DIRECT_API_URL } from '@/lib/config';
 import { formatNumber } from '@/lib/format';
-import { CLUSTER, INK, OTHER, SERIES } from '@/lib/palette';
-import type { FeatureCollection } from '@/lib/types';
-import { LABEL_FONT, safeRemove, useMap, type CircleColor, type CircleRadius } from './map-view';
+import { usePublicConfig } from '@/lib/hooks';
+import { LABEL_FONT } from '@/lib/map-style';
+import { DOT, INK, OTHER, SERIES } from '@/lib/palette';
+import { FACILITY_LAYERS, facilityAt, safeRemove, useMap, useMapLook, type CircleColor, type CircleRadius } from './map-view';
+import { useMapColors } from './use-map-colors';
 
 const SOURCE = 'gb-facilities';
-const L_CLUSTERS = 'facility-clusters';
+const { points: L_POINTS, others: L_OTHERS, groups: L_GROUPS } = FACILITY_LAYERS;
 const L_COUNTS = 'facility-cluster-counts';
-const L_OTHERS = 'facility-others';
-const L_POINTS = 'facility-points';
-const LAYERS = [L_POINTS, L_OTHERS, L_COUNTS, L_CLUSTERS] as const;
+/** Farther out than this the groups would only hide the shaded areas, whose colors already say how many there are. */
+const GROUPS_FROM = 6.5;
 
-/** 1234 -> "1.2k", 12345 -> "12k" (cluster labels stay inside their circle). */
-function abbreviated(count: unknown[]): unknown[] {
-  return [
-    'case',
-    ['>=', count, 10000],
-    ['concat', ['to-string', ['round', ['/', count, 1000]]], 'k'],
-    ['>=', count, 1000],
-    ['concat', ['to-string', ['/', ['round', ['/', count, 100]], 10]], 'k'],
-    ['to-string', count],
-  ];
-}
+type Expression = maplibregl.ExpressionSpecification;
+const byZoom = (...stops: number[]) => ['interpolate', ['linear'], ['zoom'], ...stops] as unknown as Expression;
+
+/** 1234 -> "1.2k", 12345 -> "12k" (the count stays inside its circle). */
+const COUNT = ['get', 'count'];
+const SHORT_COUNT = [
+  'case',
+  ['>=', COUNT, 10000],
+  ['concat', ['to-string', ['round', ['/', COUNT, 1000]]], 'k'],
+  ['>=', COUNT, 1000],
+  ['concat', ['to-string', ['/', ['round', ['/', COUNT, 100]], 10]], 'k'],
+  ['to-string', COUNT],
+] as unknown as Expression;
 
 export interface FacilityLayerProps {
   scope: 'public' | 'admin';
-  /** Restrict to these categories (undefined = all). */
+  /** Only these categories (undefined = all). */
   categories?: string[];
+  /** Only the facilities of this area (PSGC code of any level; undefined = the whole country). */
+  area?: string | null;
   /** Up to three facility groups drawn in categorical colors; index = color slot (null = free slot). */
   highlightGroups: (string | null)[];
-  /** Draw facilities outside the highlighted groups in neutral gray. */
+  /** The highlighted groups in the map's own neutral color: for a map of one type over shaded areas. */
+  plain?: boolean;
+  /** Also draw the facilities outside the highlighted groups. */
   showOthers: boolean;
-  vectorTiles: boolean;
-  clusterBelowZoom: number;
-  /** Aggregate points at low zoom (default). Turn off for small single-category layers. */
+  /** Gather the facilities into counted groups at low zoom (default). Turn off for a single category. */
   cluster?: boolean;
-  dataVersion?: number;
-  /** A facility was clicked (with its position, for a highlight). */
+  /** A facility was clicked (with its position, for a highlight). Leave out to let clicks through. */
   onSelect?: (id: number, point: { lon: number; lat: number }) => void;
-  onTruncated?: (truncated: boolean) => void;
 }
 
 /** Slot i of the highlight array always maps to SERIES[i], so colors follow the group. */
-function colorExpression(groups: (string | null)[]): CircleColor {
-  const expr: unknown[] = ['match', ['get', 'group']];
-  groups.slice(0, 3).forEach((g, i) => {
-    if (g) expr.push(g, SERIES[i]);
-  });
-  if (expr.length === 2) return OTHER;
-  expr.push(OTHER);
-  return expr as unknown as CircleColor;
+function colorExpression(groups: string[], slots: (string | null)[], color: (c: string) => string): CircleColor {
+  if (!groups.length) return color(OTHER);
+  return ['match', ['get', 'group'], ...groups.flatMap((g) => [g, color(SERIES[slots.indexOf(g)]!)]), color(OTHER)] as unknown as CircleColor;
 }
 
-function groupFilter(groups: (string | null)[], inside: boolean, clustered: boolean): maplibregl.FilterSpecification {
-  const active = groups.slice(0, 3).filter((g): g is string => Boolean(g));
-  const membership = ['in', ['get', 'group'], ['literal', active]];
-  const parts: unknown[] = [inside ? membership : ['!', membership]];
-  if (clustered) parts.push(['!', ['has', 'point_count']]);
-  return ['all', ...parts] as unknown as maplibregl.FilterSpecification;
-}
+const inGroups = (groups: string[], inside: boolean) => {
+  const member = ['in', ['get', 'group'], ['literal', groups]];
+  return (inside ? member : ['!', member]) as unknown as maplibregl.FilterSpecification;
+};
 
-/** Facility points: vector tiles (server-side clusters) or GeoJSON with client clustering. */
+/** All facilities as vector tiles of the GeoBayan API: counted groups from afar, every single one from city level on. */
 export function FacilityLayer(props: FacilityLayerProps) {
   const map = useMap();
+  const color = useMapColors();
+  const { raised, raisedUntil, areasUntil } = useMapLook();
+  const { data: cfg } = usePublicConfig();
   const latest = useRef(props);
   latest.current = props;
-  const { scope, categories, vectorTiles, clusterBelowZoom, dataVersion, highlightGroups, showOthers } = props;
-  // Unclustered points are only allowed with a category filter (keeps tiles small).
-  const cluster = props.cluster !== false || !categories?.length;
-  const categoriesKey = (categories ?? []).join(',');
-  const highlightKey = highlightGroups.map((g) => g ?? '').join(',');
-  const prefix = scope === 'public' ? '/public' : '';
+  const { scope, categories, area, highlightGroups, plain, showOthers } = props;
+  // Single points from afar are only there with a category filter (keeps tiles small).
+  const grouped = props.cluster !== false || !categories?.length;
+  const singleFrom = grouped ? cfg?.data.capabilities.clusterBelowZoom ?? 11 : 0;
+  const highlightKey = highlightGroups.slice(0, 3).map((g) => g ?? '').join(',');
+
   // A full address: the map's worker loads the tiles. Public tiles come straight from the API (no sign-in, one hop
-  // fewer); the portal's through the website's own address, so the worker sends the sign-in cookie.
-  const tileBase = scope === 'public' ? DIRECT_API_URL : absoluteApiUrl();
-  const tileUrl = `${tileBase}${prefix}/tiles/facilities/{z}/{x}/{y}.pbf${qs({
-    categories: categoriesKey ? categoriesKey.split(',') : undefined,
-    points: cluster ? undefined : 1,
-    v: dataVersion,
-  })}`;
+  // fewer); the portal's through the website's own address, so the worker sends the sign-in cookie. The data version
+  // keeps old tiles in the browser's cache from showing old data.
+  const version = cfg?.data.dataVersion;
+  const tileUrl =
+    version === undefined
+      ? null
+      : `${scope === 'public' ? `${DIRECT_API_URL}/public` : absoluteApiUrl()}/tiles/facilities/{z}/{x}/{y}.pbf${qs({
+          categories: categories?.length ? categories : undefined,
+          points: grouped ? undefined : 1,
+          area: area ?? undefined,
+          v: version,
+        })}`;
   const tileUrlRef = useRef(tileUrl);
   tileUrlRef.current = tileUrl;
+  const ready = tileUrl !== null;
 
-  // Source + layers. A new filter or data version does not rebuild them (see below), so nothing blinks.
+  // Source + layers; colors and filters come below. Another filter or data version does not rebuild them, so nothing
+  // blinks.
   useEffect(() => {
-    const { highlightGroups: groups, showOthers: others } = latest.current;
-    if (vectorTiles) {
-      map.addSource(SOURCE, { type: 'vector', tiles: [tileUrlRef.current], minzoom: 0, maxzoom: 16 });
-    } else {
-      map.addSource(SOURCE, {
-        type: 'geojson',
-        data: { type: 'FeatureCollection', features: [] },
-        cluster,
-        clusterMaxZoom: clusterBelowZoom - 1,
-        clusterRadius: 48,
-      });
-    }
-    const vt = vectorTiles ? { 'source-layer': 'facilities' } : {};
-    const pointMinZoom = vectorTiles && cluster ? { minzoom: clusterBelowZoom } : {};
-    const clustered = !vectorTiles && cluster;
-    const countExpr = vectorTiles ? ['get', 'count'] : ['get', 'point_count'];
-
-    // Always present (empty when not clustering) so delegated event handlers
-    // never reference a missing layer. Sized to fit their grid cell (32 px on screen), so neighbours do not pile
-    // up into blobs, with the count written inside.
-    const clusterSource = vectorTiles ? { 'source-layer': 'clusters', maxzoom: clusterBelowZoom } : { filter: ['has', 'point_count'] as maplibregl.FilterSpecification };
+    if (!ready) return;
+    map.addSource(SOURCE, { type: 'vector', tiles: [tileUrlRef.current!], minzoom: 0, maxzoom: 16 });
+    const groups = { source: SOURCE, 'source-layer': 'clusters', maxzoom: Math.max(singleFrom, 0.1) } as const;
+    const single = { source: SOURCE, 'source-layer': 'facilities', minzoom: singleFrom } as const;
     map.addLayer({
-      id: L_CLUSTERS,
+      id: L_GROUPS,
       type: 'circle',
-      source: SOURCE,
-      ...clusterSource,
+      ...groups,
       paint: {
-        'circle-color': CLUSTER,
-        'circle-opacity': 0.9,
-        'circle-radius': ['interpolate', ['linear'], ['sqrt', countExpr], 1, 8, 10, 11, 32, 13.5, 100, 15.5] as unknown as CircleRadius,
-        'circle-stroke-color': INK.surface,
-        'circle-stroke-width': 1.5,
+        // The area of a circle stands for its count.
+        'circle-radius': ['interpolate', ['linear'], ['sqrt', COUNT], 1, 9, 10, 11.5, 32, 14.5, 100, 19] as unknown as CircleRadius,
+        'circle-stroke-width': 1,
       },
     });
     map.addLayer({
       id: L_COUNTS,
       type: 'symbol',
-      source: SOURCE,
-      ...clusterSource,
+      ...groups,
       layout: {
-        'text-field': abbreviated(countExpr) as unknown as maplibregl.ExpressionSpecification,
+        'text-field': SHORT_COUNT,
         'text-font': LABEL_FONT,
-        'text-size': ['interpolate', ['linear'], ['sqrt', countExpr], 1, 10, 100, 11.5] as unknown as maplibregl.ExpressionSpecification,
+        'text-size': ['interpolate', ['linear'], ['sqrt', COUNT], 1, 10.5, 100, 12.5] as unknown as Expression,
+        // Always there, and the names of the map (a layer below) keep clear of the whole circle.
         'text-allow-overlap': true,
-        'text-ignore-placement': true,
+        'text-padding': 6,
       },
-      paint: { 'text-color': '#ffffff' },
     });
     map.addLayer({
       id: L_OTHERS,
       type: 'circle',
-      source: SOURCE,
-      ...vt,
-      ...pointMinZoom,
-      filter: groupFilter(groups, false, clustered),
-      layout: { visibility: others ? 'visible' : 'none' },
-      paint: {
-        'circle-color': OTHER,
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 15, 5.5] as unknown as CircleRadius,
-        'circle-stroke-color': INK.surface,
-        'circle-stroke-width': 1.5,
-      },
+      ...single,
+      paint: { 'circle-radius': byZoom(9, 1.6, 11, 2.3, 13, 3.6, 15, 5.5, 17, 7) as CircleRadius, 'circle-stroke-width': byZoom(10, 0.5, 13, 0.9, 15, 1.5) },
     });
     map.addLayer({
       id: L_POINTS,
       type: 'circle',
-      source: SOURCE,
-      ...vt,
-      ...pointMinZoom,
-      filter: groupFilter(groups, true, clustered),
-      paint: {
-        'circle-color': colorExpression(groups),
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 4.5, 15, 7] as unknown as CircleRadius,
-        'circle-stroke-color': INK.surface,
-        'circle-stroke-width': 2,
-      },
+      ...single,
+      paint: { 'circle-radius': byZoom(8, 2.6, 11, 3.8, 13, 5, 15, 7, 17, 8.5) as CircleRadius, 'circle-stroke-width': byZoom(10, 0.9, 14, 2) },
     });
-    return () => safeRemove(map, LAYERS, SOURCE);
-  }, [map, vectorTiles, clusterBelowZoom, prefix, cluster]);
+    return () => safeRemove(map, [L_POINTS, L_OTHERS, L_COUNTS, L_GROUPS], SOURCE);
+  }, [map, ready, singleFrom]);
 
-  // Another filter or data version: the tiles in view reload in place, the old ones staying until the new arrive.
+  // Another filter, area or data version: the tiles in view reload in place, the old ones staying until the new arrive.
   // Set after the next frame: a restyle (as when the colors change with the filter) pauses the source until then,
   // and MapLibre drops a reload asked for while it is paused.
   useEffect(() => {
-    if (!vectorTiles) return;
+    if (!tileUrl) return;
     const current = () => map.getSource(SOURCE) as maplibregl.VectorTileSource | undefined;
     if (current()?.tiles?.[0] === tileUrl) return;
     const apply = () => {
@@ -185,107 +152,93 @@ export function FacilityLayer(props: FacilityLayerProps) {
     return () => {
       map.off('render', apply);
     };
-  }, [map, vectorTiles, tileUrl]);
+  }, [map, tileUrl]);
 
-  // Restyle when the highlighted groups change (no reload).
+  // Restyle when the highlighted groups or the theme change (no reload).
   useEffect(() => {
     if (!map.getLayer(L_POINTS)) return;
-    const groups = highlightKey.split(',').map((g) => g || null);
-    const clustered = !vectorTiles && cluster;
-    map.setFilter(L_POINTS, groupFilter(groups, true, clustered));
-    map.setPaintProperty(L_POINTS, 'circle-color', colorExpression(groups));
-    map.setFilter(L_OTHERS, groupFilter(groups, false, clustered));
-  }, [map, highlightKey, vectorTiles, categoriesKey, dataVersion, cluster]);
+    const slots = highlightKey.split(',').map((g) => g || null);
+    const active = slots.filter((g): g is string => Boolean(g));
+    map.setFilter(L_POINTS, inGroups(active, true));
+    map.setFilter(L_OTHERS, inGroups(active, false));
+    map.setPaintProperty(L_POINTS, 'circle-color', plain ? color(DOT) : colorExpression(active, slots, color));
+    // Gray beside colored groups; with no group picked these dots are what the map is about.
+    map.setPaintProperty(L_OTHERS, 'circle-color', color(active.length ? OTHER : DOT));
+    map.setPaintProperty(L_GROUPS, 'circle-color', color(INK.surface));
+    map.setPaintProperty(L_GROUPS, 'circle-stroke-color', color(INK.primary));
+    map.setPaintProperty(L_COUNTS, 'text-color', color(INK.primary));
+    for (const layer of [L_POINTS, L_OTHERS]) map.setPaintProperty(layer, 'circle-stroke-color', color(INK.surface));
+  }, [map, ready, singleFrom, highlightKey, plain, color]);
 
   useEffect(() => {
     if (map.getLayer(L_OTHERS)) map.setLayoutProperty(L_OTHERS, 'visibility', showOthers ? 'visible' : 'none');
-  }, [map, showOthers, vectorTiles, categoriesKey, dataVersion, cluster]);
+  }, [map, ready, singleFrom, showOthers]);
 
-  // GeoJSON fallback: load the facilities in view (debounced on map move).
+  // Raised areas hide the ground they stand on: the facilities wait until the areas have sunk back into it. Counted
+  // groups would also cover flat areas, whose colors and list say the same: they come up closer than that.
   useEffect(() => {
-    if (vectorTiles) return;
-    const cats = categoriesKey ? categoriesKey.split(',') : undefined;
-    let controller: AbortController | null = null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const load = async () => {
-      controller?.abort();
-      controller = new AbortController();
-      const b = map.getBounds();
-      const clampLon = (v: number) => Math.max(-180, Math.min(180, v));
-      const clampLat = (v: number) => Math.max(-85, Math.min(85, v));
-      const bbox = [clampLon(b.getWest()), clampLat(b.getSouth()), clampLon(b.getEast()), clampLat(b.getNorth())]
-        .map((n) => n.toFixed(5))
-        .join(',');
-      try {
-        const fc = await api<FeatureCollection>(`${prefix}/facilities/geojson${qs({ bbox, categories: cats, limit: 10000 })}`, {
-          signal: controller.signal,
-        });
-        const source = map.getSource(SOURCE) as maplibregl.GeoJSONSource | undefined;
-        source?.setData(fc as unknown as GeoJSON.FeatureCollection);
-        latest.current.onTruncated?.(Boolean(fc.truncated));
-      } catch (err) {
-        if ((err as Error).name !== 'AbortError') console.warn('[map] facilities failed to load', err);
-      }
-    };
-    const onMoveEnd = () => {
-      clearTimeout(timer);
-      timer = setTimeout(load, 250);
-    };
-    map.on('moveend', onMoveEnd);
-    void load();
-    return () => {
-      clearTimeout(timer);
-      controller?.abort();
-      map.off('moveend', onMoveEnd);
-    };
-  }, [map, vectorTiles, categoriesKey, dataVersion, prefix, cluster]);
+    if (!map.getLayer(L_POINTS)) return;
+    const from = raised ? raisedUntil : 0;
+    const groupsEnd = Math.max(singleFrom, 0.1);
+    const groupsFrom = Math.min(Math.max(from, areasUntil, GROUPS_FROM), groupsEnd);
+    for (const layer of [L_GROUPS, L_COUNTS]) map.setLayerZoomRange(layer, groupsFrom, groupsEnd);
+    const appear = byZoom(groupsFrom, 0, groupsFrom + 0.4, 1);
+    map.setPaintProperty(L_GROUPS, 'circle-opacity', appear);
+    map.setPaintProperty(L_GROUPS, 'circle-stroke-opacity', byZoom(groupsFrom, 0, groupsFrom + 0.4, 0.4));
+    map.setPaintProperty(L_COUNTS, 'text-opacity', appear);
+    for (const layer of [L_POINTS, L_OTHERS]) map.setLayerZoomRange(layer, Math.max(from, singleFrom), 24);
+  }, [map, ready, singleFrom, raised, raisedUntil, areasUntil]);
 
-  // Hover labels, selection and cluster zoom.
+  // Names under the pointer, selection, and groups that open when they are clicked.
   useEffect(() => {
     const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, maxWidth: '260px' });
-    const onEnter = (e: maplibregl.MapLayerMouseEvent) => {
-      map.getCanvas().style.cursor = 'pointer';
-      const p = (e.features?.[0]?.properties ?? {}) as Record<string, unknown>;
-      const count = p.count ?? p.point_count;
-      popup
-        .setLngLat(e.lngLat)
-        .setText(count ? `${formatNumber(Number(count))} facilities · click to zoom in` : String(p.name ?? 'Unnamed facility'))
-        .addTo(map);
-    };
-    const onMove = (e: maplibregl.MapLayerMouseEvent) => popup.setLngLat(e.lngLat);
-    const onLeave = () => {
-      map.getCanvas().style.cursor = '';
-      popup.remove();
-    };
-    const onPointClick = (e: maplibregl.MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      const id = Number(f?.id ?? (f?.properties as Record<string, unknown> | undefined)?.id);
-      if (!id) return;
-      const c = f?.geometry.type === 'Point' ? (f.geometry.coordinates as [number, number]) : null;
-      latest.current.onSelect?.(id, c ? { lon: c[0], lat: c[1] } : { lon: e.lngLat.lng, lat: e.lngLat.lat });
-    };
-    const onClusterClick = (e: maplibregl.MapLayerMouseEvent) => {
-      map.easeTo({ center: e.lngLat, zoom: Math.min(map.getZoom() + 2, latest.current.clusterBelowZoom + 0.5), duration: 700 });
-    };
-    const pointLayers = [L_POINTS, L_OTHERS];
-    for (const l of [...pointLayers, L_CLUSTERS]) {
-      map.on('mouseenter', l, onEnter);
-      map.on('mousemove', l, onMove);
-      map.on('mouseleave', l, onLeave);
-    }
-    for (const l of pointLayers) map.on('click', l, onPointClick);
-    map.on('click', L_CLUSTERS, onClusterClick);
-    return () => {
-      for (const l of [...pointLayers, L_CLUSTERS]) {
-        map.off('mouseenter', l, onEnter);
-        map.off('mousemove', l, onMove);
-        map.off('mouseleave', l, onLeave);
+    let frame = 0;
+    let pointed = false;
+    const leave = () => {
+      cancelAnimationFrame(frame);
+      if (pointed) {
+        map.getCanvas().style.cursor = '';
+        popup.remove();
       }
-      for (const l of pointLayers) map.off('click', l, onPointClick);
-      map.off('click', L_CLUSTERS, onClusterClick);
-      popup.remove();
+      pointed = false;
     };
-  }, [map]);
+    const onMove = (e: maplibregl.MapMouseEvent) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const found = map.isMoving() || !latest.current.onSelect ? null : facilityAt(map, e.point);
+        if (!found) return leave();
+        const { count, name } = found.properties as { count?: number; name?: string };
+        map.getCanvas().style.cursor = 'pointer';
+        pointed = true;
+        popup
+          .setLngLat(e.lngLat)
+          .setText(count ? `${formatNumber(count)} facilities · click to zoom in` : name || 'Unnamed facility')
+          .addTo(map);
+      });
+    };
+    const onClick = (e: maplibregl.MapMouseEvent) => {
+      const { onSelect } = latest.current;
+      const found = onSelect ? facilityAt(map, e.point) : null;
+      if (!found || !onSelect) return;
+      leave();
+      const at = (found.geometry as GeoJSON.Point).coordinates as [number, number];
+      if (found.layer.id === L_GROUPS) {
+        map.easeTo({ center: at, zoom: Math.min(map.getZoom() + 2, singleFrom + 0.5), duration: 700 });
+        return;
+      }
+      const id = Number(found.id ?? found.properties.id);
+      if (id) onSelect(id, { lon: at[0], lat: at[1] });
+    };
+    map.on('mousemove', onMove);
+    map.on('mouseout', leave);
+    map.on('click', onClick);
+    return () => {
+      leave();
+      map.off('mousemove', onMove);
+      map.off('mouseout', leave);
+      map.off('click', onClick);
+    };
+  }, [map, singleFrom]);
 
   return null;
 }

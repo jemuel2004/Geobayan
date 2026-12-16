@@ -105,11 +105,11 @@ export function ProfileSection() {
           <div aria-hidden className="h-24 bg-gradient-to-br from-brand-600 via-brand-800 to-brand-950" />
           <div className="flex flex-col items-center gap-5 px-6 pb-6 sm:flex-row sm:items-end">
             <div className="relative -mt-14">
-              <UserAvatar name={user.fullName} avatarId={user.avatarId} className="size-28 text-3xl ring-4 ring-white shadow-lift" />
+              <UserAvatar name={user.fullName} avatarId={user.avatarId} className="size-28 text-3xl ring-4 ring-surface shadow-lift" />
               <button
                 type="button"
                 onClick={() => input.current?.click()}
-                className="absolute bottom-1 right-1 flex size-9 items-center justify-center rounded-full bg-brand-600 text-white shadow-md ring-4 ring-white transition hover:bg-brand-700"
+                className="absolute bottom-1 right-1 flex size-9 items-center justify-center rounded-full bg-brand-600 text-white shadow-md ring-4 ring-surface transition hover:bg-brand-700"
                 aria-label="Change profile photo"
               >
                 <Camera className="size-4" />
@@ -139,6 +139,7 @@ export function ProfileSection() {
           <input
             ref={input}
             type="file"
+            aria-label="Photo file"
             accept={AVATAR_ACCEPT}
             className="sr-only"
             tabIndex={-1}

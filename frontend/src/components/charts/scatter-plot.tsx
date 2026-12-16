@@ -2,7 +2,7 @@
 
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatCompact, formatNumber } from '@/lib/format';
-import { INK, SERIES } from '@/lib/palette';
+import { INK, SOLO } from '@/lib/palette';
 import { ChartTooltipBox } from './chart-frame';
 
 export interface ScatterDatum {
@@ -11,7 +11,7 @@ export interface ScatterDatum {
   y: number;
 }
 
-/** Single-series scatter (slot 1) with a surface ring on each dot. One y-axis only. */
+/** Single-series scatter with a surface ring on each dot. One y-axis only. */
 export function ScatterPlot({
   data,
   xLabel,
@@ -26,7 +26,7 @@ export function ScatterPlot({
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ScatterChart margin={{ top: 8, right: 16, bottom: 28, left: 4 }}>
+        <ScatterChart margin={{ top: 8, right: 16, bottom: 28, left: 0 }}>
           <CartesianGrid stroke={INK.grid} strokeWidth={1} />
           <XAxis
             type="number"
@@ -46,8 +46,8 @@ export function ScatterPlot({
             tick={{ fill: INK.muted, fontSize: 11 }}
             axisLine={false}
             tickLine={false}
-            width={56}
-            label={{ value: yLabel, angle: -90, position: 'insideLeft', offset: 10, fill: INK.secondary, fontSize: 12 }}
+            width={64}
+            label={{ value: yLabel, angle: -90, position: 'insideLeft', offset: 8, fill: INK.secondary, fontSize: 12, style: { textAnchor: 'middle' } }}
           />
           <Tooltip
             cursor={{ stroke: INK.baseline }}
@@ -64,7 +64,11 @@ export function ScatterPlot({
               ) : null;
             }}
           />
-          <Scatter data={data} fill={SERIES[0]} stroke={INK.surface} strokeWidth={2} isAnimationActive={false} />
+          <Scatter
+            data={data}
+            isAnimationActive={false}
+            shape={({ cx, cy }: { cx?: number; cy?: number }) => <circle cx={cx} cy={cy} r={6} fill={SOLO} stroke={INK.surface} strokeWidth={2} />}
+          />
         </ScatterChart>
       </ResponsiveContainer>
     </div>

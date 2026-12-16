@@ -60,7 +60,7 @@ export function ReportDetailView({ id }: { id: string }) {
         </div>
       </div>
 
-      <article className="print-full mx-auto max-w-5xl rounded-3xl border border-stone-200/80 bg-white px-8 py-8 shadow-soft sm:px-10">
+      <article className="print-full mx-auto max-w-5xl rounded-3xl border border-stone-200/80 bg-surface px-8 py-8 shadow-soft sm:px-10">
         <header className="flex items-start justify-between gap-4 border-b-2 border-brand-700 pb-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">{REPORT_LABEL[r.reportType]} report</p>

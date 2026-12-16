@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Alert, LoadingBlock } from '@/components/ui/feedback';
 import { Field, Input } from '@/components/ui/field';
+import { BasemapThumb } from '@/components/map/basemap-switcher';
 import { BASEMAPS, type BasemapId } from '@/lib/basemaps';
 import { formatNumber } from '@/lib/format';
+import { useTheme } from '@/lib/theme';
 import { ReadOnlyNotice, SaveBar, useSettingsForm } from '../settings-form';
 import type { MapViewValue } from './map-preview';
 
@@ -50,6 +52,7 @@ function NumberInput({ value, min, max, step, onCommit }: { value: number; min: 
 export function MapSection() {
   const form = useSettingsForm(DEFAULTS);
   const [live, setLive] = useState<MapViewValue | null>(null);
+  const { theme } = useTheme();
 
   if (form.loading) return <LoadingBlock />;
   if (form.error) return <Alert tone="danger">{form.error.message}</Alert>;
@@ -83,10 +86,7 @@ export function MapSection() {
                   )}
                 >
                   <span className="relative block h-24 bg-sand-100">
-                    {b.thumb.map((src) => (
-                      // eslint-disable-next-line @next/next/no-img-element -- a map tile
-                      <img key={src} src={src} alt="" loading="lazy" draggable={false} className="absolute inset-0 size-full object-cover" />
-                    ))}
+                    <BasemapThumb basemap={b} theme={theme} />
                     {on ? (
                       <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-brand-600 text-white shadow-md">
                         <Check className="size-4" aria-hidden />
@@ -95,7 +95,7 @@ export function MapSection() {
                   </span>
                   <span className="block px-3 py-2.5">
                     <span className={clsx('block text-sm font-semibold', on ? 'text-brand-800' : 'text-ink')}>{b.label}</span>
-                    <span className="block truncate text-xs text-stone-500">{b.description}</span>
+                    <span className="block text-xs leading-snug text-stone-500">{b.description}</span>
                   </span>
                 </button>
               );

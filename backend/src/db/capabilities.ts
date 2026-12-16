@@ -1,9 +1,9 @@
 import { pool } from './pool.js';
 
 /**
- * Database features detected at startup. Vector tiles need PostGIS compiled
- * with protobuf-c (true for the official postgis/postgis images and most
- * managed providers). Without it the frontend falls back to GeoJSON.
+ * Database features detected at startup. PostGIS writes vector tiles itself
+ * when it was compiled with protobuf-c (true for the official postgis/postgis
+ * images and most managed providers); else the API does (utils/vector-tile.ts).
  */
 export const capabilities = {
   postgisVersion: null as string | null,

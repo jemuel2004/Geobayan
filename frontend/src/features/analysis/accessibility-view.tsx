@@ -17,8 +17,8 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatTile } from '@/components/ui/stat-tile';
 import { qs, useApi } from '@/lib/api';
-import { formatDistance, formatNumber, formatPercent } from '@/lib/format';
-import { useCategories, useDebounced, usePublicConfig } from '@/lib/hooks';
+import { formatDistance, formatNumber, formatPercent, formatRadius } from '@/lib/format';
+import { useCategories, useDebounced } from '@/lib/hooks';
 import type { BoundaryProps, CoverageResult, FeatureCollection } from '@/lib/types';
 import { bandColor, NONE_BAND } from './bands';
 import { SaveReportButton } from './save-report-button';
@@ -28,7 +28,6 @@ const AccessibilityMap = dynamic(() => import('./accessibility-map'), { ssr: fal
 export function AccessibilityView() {
   const params = useSearchParams();
   const { categories, groups } = useCategories();
-  const { data: cfg } = usePublicConfig();
   const [areaCode, setAreaCode] = useState(params.get('area') ?? '');
   const [category, setCategory] = useState(params.get('category') ?? '');
   const [radiusInput, setRadiusInput] = useState('');
@@ -69,11 +68,11 @@ export function AccessibilityView() {
       />
       <Card className="mb-5 p-4">
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Area">
+          <Field label="Area" group className="w-full sm:w-auto">
             <AreaPicker value={areaCode} onChange={setAreaCode} nationalLabel="Select a region" />
           </Field>
-          <Field label="Facility type">
-            <CategorySelect categories={categories} groups={groups} value={category} onChange={setCategory} className="w-60" />
+          <Field label="Facility type" className="w-full sm:w-auto">
+            <CategorySelect categories={categories} groups={groups} value={category} onChange={setCategory} className="w-full sm:w-60" />
           </Field>
           <Field label="Radius (m)">
             <Input type="number" min={50} step={50} value={radiusInput} onChange={(e) => setRadiusInput(e.target.value)} placeholder={cat ? String(cat.serviceRadiusM) : ''} className="w-36" />
@@ -102,7 +101,7 @@ export function AccessibilityView() {
         <div className={isValidating ? 'is-refreshing space-y-5' : 'space-y-5'}>
           <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatTile
-              label={`People within ${formatDistance(c.radiusM)}`}
+              label={`People within ${formatRadius(c.radiusM)}`}
               value={c.summary.populationCoverage}
               format={(n) => formatPercent(n)}
               sub={`${formatNumber(c.summary.populationCovered)} of ${formatNumber(c.summary.population)}`}
@@ -126,7 +125,7 @@ export function AccessibilityView() {
 
           <div className="grid items-start gap-5 xl:grid-cols-[1.6fr_1fr]">
             <Card className="overflow-hidden">
-              <CardHeader title={`${c.category.name} · ${c.area.name}`} subtitle="Click a barangay to highlight it" />
+              <CardHeader title={`${c.category.name} · ${c.area.name}`} subtitle="Select a barangay to highlight it" />
               <AccessibilityMap
                 boundaries={boundaries}
                 rows={c.rows}
@@ -138,9 +137,6 @@ export function AccessibilityView() {
                 showServiceAreas={showServiceAreas}
                 selected={selected}
                 onSelect={setSelected}
-                vectorTiles={cfg?.data.capabilities.vectorTiles ?? false}
-                clusterBelowZoom={cfg?.data.capabilities.clusterBelowZoom ?? 11}
-                dataVersion={cfg?.data.dataVersion ?? 0}
               />
             </Card>
             <ChartFrame
@@ -158,7 +154,7 @@ export function AccessibilityView() {
                 />
               }
             >
-              <BarListChart data={bandData} valueLabel="People" labelWidth={120} showValues />
+              <BarListChart data={bandData} valueLabel="People" showValues />
             </ChartFrame>
           </div>
 
@@ -183,10 +179,10 @@ export function AccessibilityView() {
           <Card className="overflow-hidden">
             <CardHeader
               title={
-                <span className="inline-flex items-center gap-1.5">
+                <>
                   Barangays
                   <InfoTip label="About supply per 10k">Supply per 10k = facilities reachable per 10,000 people (2SFCA).</InfoTip>
-                </span>
+                </>
               }
               subtitle="Farthest first"
             />
@@ -200,7 +196,7 @@ export function AccessibilityView() {
                 { key: 'name', header: 'Barangay', sortValue: (r) => r.name, render: (r) => <span className="font-medium">{r.name}</span> },
                 { key: 'mun', header: 'City / Mun.', sortValue: (r) => r.municipalityName, render: (r) => r.municipalityName ?? '—' },
                 { key: 'pop', header: 'Population', align: 'right', sortValue: (r) => r.population, render: (r) => formatNumber(r.population) },
-                { key: 'nearest', header: 'Nearest facility', render: (r) => r.nearestName ?? (r.nearestId ? 'Unnamed' : '—') },
+                { key: 'nearest', header: 'Nearest facility', className: 'min-w-48', render: (r) => r.nearestName ?? (r.nearestId ? 'Unnamed' : '—') },
                 { key: 'dist', header: 'Distance', align: 'right', sortValue: (r) => r.distanceM ?? Infinity, render: (r) => formatDistance(r.distanceM) },
                 {
                   key: 'within',

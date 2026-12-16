@@ -21,7 +21,7 @@ async function main(): Promise<void> {
 
   const caps = await detectCapabilities();
   console.log(
-    `[db] PostGIS ${caps.postgisVersion ?? 'not detected'}; vector tiles ${caps.vectorTiles ? 'enabled' : 'unavailable (GeoJSON fallback)'}`,
+    `[db] PostGIS ${caps.postgisVersion ?? 'not detected'}; vector tiles ${caps.vectorTiles ? 'written by PostGIS' : 'written by the API (PostGIS without protobuf)'}`,
   );
 
   const server = createApp().listen(env.PORT, () => {

@@ -102,7 +102,7 @@ export function TwoFactorSetup({ onDone, onCancel, onEnabled }: { onDone: () => 
         />
         <ol className="space-y-3 text-sm text-stone-600">
           <Step n={1}>
-            Install an authenticator app on your phone if you don&apos;t have one: <b className="font-semibold text-ink">Google Authenticator</b>,{' '}
+            Install an authenticator app on your phone if you don’t have one: <b className="font-semibold text-ink">Google Authenticator</b>,{' '}
             <b className="font-semibold text-ink">Microsoft Authenticator</b> or any app that shows 6-digit codes.
           </Step>
           <Step n={2}>
@@ -169,7 +169,7 @@ function KeyText({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <details className="mt-2 rounded-xl bg-sand-50 px-3 py-2 ring-1 ring-inset ring-sand-200">
-      <summary className="cursor-pointer text-[13px] font-semibold text-brand-700">Can&apos;t scan? Enter a key instead</summary>
+      <summary className="cursor-pointer text-[13px] font-semibold text-brand-700">Can’t scan? Enter a key instead</summary>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <code className="min-w-0 break-all font-mono text-[13px] tracking-wide text-ink">{value}</code>
         <Button
@@ -210,10 +210,10 @@ export function RecoveryCodes({ codes, email }: { codes: string[]; email: string
   };
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4">
+    <div className="rounded-2xl border border-stone-200 bg-surface p-4">
       <p className="text-sm font-semibold text-ink">Your recovery codes</p>
       <p className="mt-0.5 text-sm text-stone-600">
-        If you lose your phone, each of these signs you in once. Keep them somewhere safe, such as a password manager or on paper. They won&apos;t be shown again.
+        If you lose your phone, each of these signs you in once. Keep them somewhere safe, such as a password manager or on paper. They won’t be shown again.
       </p>
       <ul className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-xl bg-sand-50 p-3.5 font-mono text-[15px] tracking-wider text-ink ring-1 ring-inset ring-sand-200 sm:grid-cols-2">
         {codes.map((c) => (

@@ -8,7 +8,7 @@
  *                      connection keeps transactions isolated.
  *
  * For development and demos only. Use real PostgreSQL + PostGIS in
- * production (vector tiles also need PostGIS built with protobuf).
+ * production (built with protobuf, PostGIS also writes the map tiles itself).
  */
 import { mkdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';

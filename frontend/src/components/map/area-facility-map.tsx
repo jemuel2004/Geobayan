@@ -1,33 +1,16 @@
 'use client';
 
-import clsx from 'clsx';
-import { useCallback, useMemo, useState } from 'react';
-import { classify, colorFor, legendDigits, legendFor } from '@/lib/classify';
-import { formatNumber } from '@/lib/format';
-import { CLUSTER, OTHER } from '@/lib/palette';
+import { OTHER } from '@/lib/palette';
 import type { BoundaryProps, FeatureCollection, Group } from '@/lib/types';
+import { AreaLegends } from './area-legends';
+import { AREA_METRICS, useAreaShading, type AreaMetric } from './area-metrics';
+import type { Land } from './camera';
 import { ChoroplethLayer } from './choropleth-layer';
 import { FacilityLayer } from './facility-layer';
 import { groupColor } from './groups';
-import { FlyTo, PickPoint, PointMarker, SelectedMarker } from './map-helpers';
-import { MapLegend, MapOverlay } from './map-legend';
-import { MapView, type BBox } from './map-view';
-
-export const AREA_METRICS = {
-  per10k: {
-    label: 'Facilities per 10,000 people',
-    digits: 1,
-    value: (p: BoundaryProps) => (p.population ? (p.facilities / p.population) * 10000 : null),
-  },
-  density: {
-    label: 'People per km²',
-    digits: 0,
-    value: (p: BoundaryProps) => (p.population && p.area_km2 ? p.population / p.area_km2 : null),
-  },
-  population: { label: 'Population', digits: 0, value: (p: BoundaryProps) => p.population },
-  facilities: { label: 'Facilities', digits: 0, value: (p: BoundaryProps) => p.facilities },
-} as const;
-export type AreaMetric = keyof typeof AREA_METRICS;
+import { FlyTo, PickPoint, SelectedMarker } from './map-helpers';
+import { MapView } from './map-view';
+import { NumberedPins, type Place } from './numbered-pins';
 
 export interface AreaFacilityMapProps {
   scope: 'public' | 'admin';
@@ -36,25 +19,28 @@ export interface AreaFacilityMapProps {
   metricLabel?: string;
   boundaries: FeatureCollection<BoundaryProps> | undefined;
   selectedArea: string | null;
+  /** An area pointed at outside the map, e.g. in a list. */
+  pointedArea?: string | null;
   onAreaClick: (code: string) => void;
   highlight: (string | null)[];
   showOthers: boolean;
   groups: Group[];
   categories?: string[];
-  vectorTiles: boolean;
-  clusterBelowZoom: number;
-  dataVersion: number;
+  /** The area whose facilities are on the map (undefined = the whole country). */
+  within?: string | null;
   onFacility: (id: number, point: { lon: number; lat: number }) => void;
-  onTruncated: (t: boolean) => void;
+  /** A click anywhere is a place to start from, not an area or a facility. */
   picking?: boolean;
-  onPick?: (p: { lon: number; lat: number }) => void;
-  origin?: { lon: number; lat: number } | null;
+  onPick?: (p: Place) => void;
+  /** A starting point and what is nearest to it, as numbered pins. */
+  nearest?: { origin: Place; places: Place[]; active: number | null; onSelect: (index: number) => void } | null;
   flyTarget: { lon: number; lat: number; zoom?: number; key?: string | number } | null;
   /**
-   * The selected area's own bounds: the camera starts moving as soon as they are known (before its sub-areas have
-   * loaded) and returns to the home view when cleared. Undefined: zoom to the areas shown whenever they change.
+   * What the camera shows, e.g. the selected area's own bounds: it starts moving as soon as they are known (before its
+   * sub-areas have loaded) and returns to the home view when cleared. Undefined: zoom to the areas shown whenever they
+   * change.
    */
-  focus?: BBox | null;
+  focus?: Land | null;
   /** Zoom to the areas whenever they change (default true; used when `focus` is not given). Off while a linked
    *  facility is in focus, so the first load of the areas does not zoom back out over it. */
   fitAreas?: boolean;
@@ -67,44 +53,37 @@ export interface AreaFacilityMapProps {
   zoom: number;
   /** Where the legends float (keep them clear of panels drawn over the map). */
   legendPosition?: 'bottom-left' | 'bottom-right';
-  /** Hide the legends on phones (something else uses the bottom of the map for now). */
-  legendHiddenOnPhone?: boolean;
+  /** Tilted for everyone who has not chosen the flat map before. */
+  prefer3D?: boolean;
+  /** The full-screen button (default true). */
+  fullscreen?: boolean;
 }
 
-/** Choropleth of areas (sequential blue, quantile classes) with facility points on top. */
+/** Areas shaded, and in 3D raised, by a measure (quantile classes of one hue), with the facilities on top. */
 export default function AreaFacilityMap(props: AreaFacilityMapProps) {
   const { boundaries, metric } = props;
-  const m = AREA_METRICS[metric];
-  const metricLabel = props.metricLabel ?? m.label;
-  const classes = useMemo(
-    () => classify((boundaries?.features ?? []).map((f) => m.value(f.properties)).filter((v): v is number => v !== null)),
-    [boundaries, m],
-  );
-  const fillFor = useCallback((p: BoundaryProps) => colorFor(m.value(p), classes), [m, classes]);
-  const digits = useMemo(() => legendDigits(classes, m.digits), [classes, m]);
-  const areaLegend = useMemo(() => legendFor(classes, (n) => formatNumber(n, digits)), [classes, digits]);
-  // Below 1024px the two legends would cover half the map: they fold behind a "Legend" button.
-  const [legendOpen, setLegendOpen] = useState(false);
+  const metricLabel = props.metricLabel ?? AREA_METRICS[metric].label;
+  const shading = useAreaShading(boundaries, metric);
 
   const coloredGroups = props.highlight
     .map((code) => (code ? props.groups.find((g) => g.code === code) : undefined))
     .filter((g): g is Group => Boolean(g));
   const facilityLegend = [
     ...coloredGroups.map((g) => ({ label: g.name, color: groupColor(g.code, props.highlight) })),
-    ...(props.showOthers ? [{ label: coloredGroups.length ? 'Other facilities' : 'All facilities', color: OTHER }] : []),
-    { label: 'Group of facilities (zoom in)', color: CLUSTER },
+    ...(props.showOthers && coloredGroups.length ? [{ label: 'Other facilities', color: OTHER }] : []),
   ];
-
-  const home = useMemo(() => ({ center: props.center, zoom: props.zoom }), [props.center, props.zoom]);
 
   return (
     <MapView
       center={props.center}
       zoom={props.zoom}
-      home={home}
+      home
       fitBounds={props.focus}
+      fitAbove={props.nearest ? 56 : undefined}
       padding={props.padding}
       threeD
+      prefer3D={props.prefer3D}
+      fullscreen={props.fullscreen}
       locate
       onLocate={props.onLocate}
       className="h-full w-full"
@@ -112,52 +91,29 @@ export default function AreaFacilityMap(props: AreaFacilityMapProps) {
       <ChoroplethLayer
         id="areas"
         data={boundaries}
-        fillFor={fillFor}
-        heightFor={m.value}
-        fillOpacity={0.55}
+        fillFor={shading.fillFor}
+        // Flat while a place is being picked: on a raised area the point under the finger is not the one it seems to be.
+        heightFor={props.picking ? undefined : shading.value}
+        labelFor={shading.labelFor}
         fit={props.focus === undefined ? props.fitAreas ?? true : false}
         selectedCode={props.selectedArea}
-        onSelect={(p) => {
-          if (!props.picking) props.onAreaClick(p.psgc_code);
-        }}
-        tooltip={(p) => {
-          const v = m.value(p);
-          return `${p.name} · ${metricLabel}: ${v === null ? 'no data' : formatNumber(v, digits)}`;
-        }}
+        pointedCode={props.pointedArea}
+        onSelect={props.picking ? undefined : (p) => props.onAreaClick(p.psgc_code)}
+        tooltip={props.picking ? undefined : (p) => `${p.name} · ${metricLabel}: ${shading.format(shading.value(p))}`}
       />
       <FacilityLayer
         scope={props.scope}
         categories={props.categories}
         highlightGroups={props.highlight}
         showOthers={props.showOthers}
-        vectorTiles={props.vectorTiles}
-        clusterBelowZoom={props.clusterBelowZoom}
-        dataVersion={props.dataVersion}
-        onSelect={props.onFacility}
-        onTruncated={props.onTruncated}
+        area={props.within}
+        onSelect={props.picking ? undefined : props.onFacility}
       />
-      <PointMarker id="origin-point" point={props.origin ?? null} />
+      {props.nearest ? <NumberedPins {...props.nearest} /> : null}
       <SelectedMarker point={props.selectedPoint ?? null} />
       {props.onPick ? <PickPoint enabled={Boolean(props.picking)} onPick={props.onPick} /> : null}
       <FlyTo target={props.flyTarget} />
-      <MapOverlay position={props.legendPosition ?? 'bottom-left'} className={props.legendHiddenOnPhone ? 'max-lg:hidden' : undefined}>
-        <div id="map-legends" className={clsx('flex flex-col gap-2', !legendOpen && 'max-lg:hidden')}>
-          <MapLegend title="Facilities" items={facilityLegend} />
-          <MapLegend title={metricLabel} items={areaLegend} note="Shading compares the areas shown (quantile classes)." />
-        </div>
-        <button
-          type="button"
-          onClick={() => setLegendOpen((o) => !o)}
-          aria-expanded={legendOpen}
-          aria-controls="map-legends"
-          className={clsx(
-            'pointer-events-auto min-h-10 rounded-full bg-white/95 px-4 text-sm font-semibold text-stone-700 shadow-soft ring-1 ring-stone-200 hover:text-ink lg:hidden',
-            props.legendPosition === 'bottom-right' ? 'self-end' : 'self-start',
-          )}
-        >
-          {legendOpen ? 'Hide legend' : 'Legend'}
-        </button>
-      </MapOverlay>
+      <AreaLegends title={metricLabel} shading={shading} facilities={facilityLegend} position={props.legendPosition} />
     </MapView>
   );
 }

@@ -16,6 +16,15 @@ export const publicApiLimiter = rateLimit({
   message: { error: 'Too many requests. Please slow down.' },
 });
 
+// Whole files: more work for the database than a page needs.
+export const downloadLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many downloads. Please wait a minute.' },
+});
+
 // Map panning requests many tiles at once, so tiles get a larger budget.
 export const tileLimiter = rateLimit({
   windowMs: 60 * 1000,

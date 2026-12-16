@@ -16,7 +16,7 @@ export function LoadGuide({ datasets, onImport }: { datasets: Dataset[]; onImpor
   const done = KIND_ORDER.filter((k) => records[k] > 0).length;
 
   return (
-    <section aria-labelledby="load-guide-title" className="mb-6 rounded-3xl border border-stone-200/80 bg-white p-5 shadow-soft sm:p-6">
+    <section aria-labelledby="load-guide-title" className="mb-6 rounded-3xl border border-stone-200/80 bg-surface p-5 shadow-soft sm:p-6">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="load-guide-title" className="font-display text-lg font-semibold text-ink">

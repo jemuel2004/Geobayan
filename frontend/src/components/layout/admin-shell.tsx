@@ -30,6 +30,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, ViewTransition, type ReactNode } from 'react';
 import { LayoutTransition, PageTransition, SIGN_OUT } from '@/components/motion/page-transition';
 import { LoadingBlock } from '@/components/ui/feedback';
+import { SkipLink } from '@/components/ui/skip-link';
+import { ThemeChoices, ThemeToggle } from '@/components/ui/theme-toggle';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { AuthSnapshot, hasRole, useAuth } from '@/lib/auth';
 import type { Role, User } from '@/lib/types';
@@ -186,11 +188,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
     // app/admin/template.tsx); signing in or out, everything but the sidebar fades while the sidebar morphs.
     <LayoutTransition>
       <div className="flex min-h-dvh bg-plane">
+        <SkipLink />
         {/* ------------------------------------------------------------ sidebar */}
         {/* Signing in, the sign-in page's dark panel narrows into this sidebar (same name in login-view.tsx), and the
             sidebar widens back into that panel on sign-out. */}
         <ViewTransition name="gb-panel" share="gb-morph" default="none">
           <aside
+            aria-label="Sidebar"
             className={clsx(
               'no-print fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden bg-brand-950 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white transition-[width,transform,visibility] duration-300 lg:translate-x-0',
               collapsed && 'lg:w-20',
@@ -200,7 +204,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           >
             <div className={clsx('relative flex h-16 shrink-0 items-center justify-between px-5', collapsed && 'lg:justify-center lg:px-0')}>
-              <Link href="/admin" aria-label="Dashboard" className={clsx(collapsed && 'lg:hidden')}>
+              <Link href="/admin" title="Dashboard" className={clsx(collapsed && 'lg:hidden')}>
                 <Logo light />
               </Link>
               <Link href="/admin" aria-label="Dashboard" className={clsx('hidden', collapsed && 'lg:block')}>
@@ -217,7 +221,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 if (!items.length) return null;
                 return (
                   <div key={section.title}>
-                    <p className={clsx('px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45', collapsed && 'lg:hidden')}>
+                    <p className={clsx('px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55', collapsed && 'lg:hidden')}>
                       {section.title}
                     </p>
                     <div aria-hidden className={clsx('mx-auto mb-2 hidden h-px w-8 bg-white/10', collapsed && 'lg:block')} />
@@ -293,14 +297,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </button>
               {current ? (
                 <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-                  <span className="hidden text-stone-400 sm:inline">{current.section}</span>
+                  <span className="hidden text-stone-500 sm:inline">{current.section}</span>
                   <ChevronRight className="hidden size-3.5 text-stone-300 sm:inline" aria-hidden />
                   <span className="truncate font-semibold text-ink">{current.item.label}</span>
                 </nav>
               ) : null}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <ThemeToggle className="!rounded-xl !text-stone-500 hover:!text-ink" />
               <Link
                 href="/"
                 className="hidden size-9 items-center justify-center rounded-xl text-stone-500 transition hover:bg-sand-100 hover:text-ink sm:flex"
@@ -314,10 +319,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={() => setMenuOpen((o) => !o)}
                   aria-expanded={menuOpen}
-                  aria-haspopup="menu"
+                  aria-controls="account-menu"
                   className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 transition hover:bg-sand-100"
                 >
                   <UserAvatar name={me.fullName} avatarId={me.avatarId} className="size-8 text-xs" />
+                  <span className="sr-only">
+                    Account<span className="md:hidden"> of {me.fullName}</span>:{' '}
+                  </span>
                   <span className="hidden text-left leading-tight md:block">
                     <span className="block max-w-36 truncate text-sm font-semibold text-ink">{me.fullName}</span>
                     <span className="block text-[11px] text-stone-500">{ROLE_LABEL[me.role]}</span>
@@ -325,7 +333,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   <ChevronDown className={clsx('size-4 text-stone-400 transition', menuOpen && 'rotate-180')} aria-hidden />
                 </button>
                 {menuOpen ? (
-                  <div role="menu" className="absolute right-0 top-full mt-2 w-64 origin-top-right overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-lift animate-menu-in">
+                  <div id="account-menu" className="absolute right-0 top-full mt-2 w-72 origin-top-right overflow-hidden rounded-2xl border border-stone-200/80 bg-surface shadow-lift animate-menu-in">
                     <div className="flex items-center gap-3 bg-sand-50 px-4 py-3.5">
                       <UserAvatar name={me.fullName} avatarId={me.avatarId} className="size-11 text-sm" />
                       <div className="min-w-0">
@@ -335,7 +343,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     </div>
                     <div className="p-1.5">
                       <Link
-                        role="menuitem"
                         href="/admin/settings/profile"
                         onClick={() => setMenuOpen(false)}
                         className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-stone-700 hover:bg-sand-50"
@@ -343,7 +350,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
                         <UserRound className="size-4 text-stone-400" aria-hidden /> My profile
                       </Link>
                       <Link
-                        role="menuitem"
                         href={can('admin') ? '/admin/settings/branding' : '/admin/settings/password'}
                         onClick={() => setMenuOpen(false)}
                         className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-stone-700 hover:bg-sand-50"
@@ -351,15 +357,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
                         <Settings className="size-4 text-stone-400" aria-hidden /> Settings
                       </Link>
                       <Link
-                        role="menuitem"
                         href="/"
                         onClick={() => setMenuOpen(false)}
                         className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-stone-700 hover:bg-sand-50"
                       >
                         <Globe className="size-4 text-stone-400" aria-hidden /> Public portal
                       </Link>
+                      <div className="px-1.5 py-2">
+                        <ThemeChoices className="flex w-full" />
+                      </div>
                       <button
-                        role="menuitem"
                         type="button"
                         onClick={signOut}
                         className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-coral-600 hover:bg-coral-50"
@@ -372,7 +379,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           </header>
-          <main className={clsx('print-full flex-1', fullBleed ? 'flex flex-col' : 'mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8')}>
+          <main id="content" tabIndex={-1} className={clsx('print-full flex-1 outline-none', fullBleed ? 'flex flex-col' : 'mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8')}>
             {/* Each page brings its own transition (app/admin/template.tsx, AdminPageTransition below). */}
             <AuthSnapshot user={leaving}>{children}</AuthSnapshot>
           </main>

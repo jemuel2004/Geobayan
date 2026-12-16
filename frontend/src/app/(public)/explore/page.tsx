@@ -1,14 +1,17 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { LoadingBlock } from '@/components/ui/feedback';
+import { ExploreGround, ExploreWaiting } from '@/features/public/explore-frame';
 import { ExploreView } from '@/features/public/explore-view';
+import { publicPage } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'Explore map' };
+export const metadata: Metadata = publicPage('/explore');
 
 export default function ExplorePage() {
   return (
-    <Suspense fallback={<LoadingBlock label="Loading map…" className="h-dvh" />}>
-      <ExploreView />
-    </Suspense>
+    <ExploreGround>
+      <Suspense fallback={<ExploreWaiting />}>
+        <ExploreView />
+      </Suspense>
+    </ExploreGround>
   );
 }

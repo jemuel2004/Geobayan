@@ -53,6 +53,8 @@ services:
         NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
         # Where the web server forwards /api (every other call, with the sign-in cookie): the internal name.
         API_PROXY_URL: http://backend:4000
+        # Address of the website itself, for link previews and the sitemap.
+        NEXT_PUBLIC_SITE_URL: ${FRONTEND_ORIGIN:-http://localhost:3000}
     restart: unless-stopped
     depends_on:
       - backend

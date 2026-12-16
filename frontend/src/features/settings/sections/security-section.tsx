@@ -203,7 +203,7 @@ export function SecuritySection() {
               tabIndex={on ? 0 : -1}
               onClick={() => setTab(t.id)}
               className={clsx(
-                'flex min-w-0 flex-col items-start gap-2 rounded-2xl border bg-white p-3.5 text-left transition',
+                'flex min-w-0 flex-col items-start gap-2 rounded-2xl border bg-surface p-3.5 text-left transition',
                 last && 'col-span-2 2xl:col-span-1',
                 on ? 'border-brand-500 ring-2 ring-brand-100' : 'border-stone-200 hover:border-stone-300',
               )}
@@ -298,7 +298,7 @@ export function SecuritySection() {
               </ul>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="max-w-xl text-[13px] text-stone-600">
-                  If it wasn&apos;t them (a mistyped code is harmless), give them a new password in Users: that also signs them out everywhere.
+                  If it wasn’t them (a mistyped code is harmless), give them a new password in Users: that also signs them out everywhere.
                 </p>
                 <ButtonLink href="/admin/users" size="sm" variant="secondary">
                   Open Users
@@ -591,7 +591,7 @@ function Facts({ items }: { items: ReactNode[] }) {
 
 function Figure({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3">
+    <div className="rounded-2xl border border-stone-200 bg-surface px-4 py-3">
       <p className="text-xs text-stone-500">{label}</p>
       <p className={clsx('tabular mt-0.5 font-display text-2xl font-semibold', warn ? 'text-coral-700' : 'text-ink')}>{formatNumber(value)}</p>
     </div>

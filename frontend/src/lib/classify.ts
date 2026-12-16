@@ -29,6 +29,21 @@ export function classify(values: number[], maxClasses = SEQUENTIAL.length): Clas
   return { breaks, colors: classColors(breaks.length + 1), min, max: sorted[sorted.length - 1]! };
 }
 
+/**
+ * The value drawn at full height or length: the largest one, unless it stands so far out that all others would look
+ * flat (Metro Manila's density is 22 times that of the next region). Values above a gap of more than twice the next
+ * one are then beyond the scale: at most one in twenty, and only among five areas or more.
+ */
+export function fullScale(values: (number | null)[]): number {
+  const sorted = values.filter((v): v is number => v !== null && Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+  const n = sorted.length;
+  if (!n) return 0;
+  const outliers = n < 5 ? 0 : Math.max(1, Math.floor(n / 20));
+  const gap = sorted.findIndex((v, i) => i >= n - outliers && v > 2 * sorted[i - 1]!);
+  // What is beyond the scale is still drawn a little larger than all that fits.
+  return gap > 0 ? sorted[gap - 1]! * 1.12 : sorted[n - 1]!;
+}
+
 export function colorFor(value: number | null, c: Classification): string | null {
   if (value === null || !Number.isFinite(value) || !c.colors.length) return null;
   let i = 0;

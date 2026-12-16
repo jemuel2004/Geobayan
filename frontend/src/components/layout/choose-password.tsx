@@ -30,7 +30,7 @@ export function ChoosePassword({ name, onSignOut }: { name: string; onSignOut: (
           <p className="mt-2 text-stone-600">
             The password you signed in with was set by an administrator. Choose one that only you know to continue.
           </p>
-          <div className="mt-6 rounded-2xl border border-stone-200/80 bg-white p-5 shadow-soft">
+          <div className="mt-6 rounded-2xl border border-stone-200/80 bg-surface p-5 shadow-soft">
             <NewPasswordForm currentLabel="Password you just signed in with" submitLabel="Save and continue" />
           </div>
         </div>
